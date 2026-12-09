@@ -1,0 +1,4 @@
+## 0.0.1
+
+- Initial release.
+- Rules: varia_direct_variant_use, varia_variant_import, varia_raw_flag_read and the opt-in varia_prefer_extends.

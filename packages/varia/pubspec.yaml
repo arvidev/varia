@@ -1,0 +1,23 @@
+name: varia
+description: >-
+  Toggleable feature variants for Dart: every change to shipped code becomes a new variant, switched by environment, flag, app version or override.
+version: 0.0.1
+repository: https://github.com/arvidev/varia/tree/main/packages/varia
+issue_tracker: https://github.com/arvidev/varia/issues
+topics:
+  - feature-flags
+  - feature-toggles
+  - trunk-based
+  - remote-config
+  - architecture
+resolution: workspace
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  meta: ^1.15.0
+  yaml: ^3.1.0
+
+dev_dependencies:
+  test: ^1.25.0

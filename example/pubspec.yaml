@@ -1,0 +1,28 @@
+name: varia_shop
+description: "Example app for varia, a shop whose checkout has v1, v2 and v3."
+publish_to: none
+version: 4.2.0+42
+resolution: workspace
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  get_it: ^9.3.0
+  shared_preferences: ^2.5.6
+  varia: ^0.0.1
+  varia_flutter: ^0.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  build_runner: any
+  varia_generator: ^0.0.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - varia/environments/

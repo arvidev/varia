@@ -1,0 +1,9 @@
+# Staging: what the next release candidate should look like.
+name: stg
+features:
+  checkout: auto
+  pix: auto
+  promo_banner: off
+flags:
+  checkout_v2: true
+  pix: true

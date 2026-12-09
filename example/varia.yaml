@@ -1,0 +1,5 @@
+# Configuration for the `varia` CLI.
+source_dirs: [lib]
+environments_dir: varia/environments
+# Variants pinned in these environments are protected even if still "dev".
+protected_environments: [prd]

@@ -1,0 +1,7 @@
+builders:
+  registry:
+    import: "package:varia_generator/builder.dart"
+    builder_factories: ["variaRegistryBuilder"]
+    build_extensions: {"$lib$": ["varia.g.dart"]}
+    auto_apply: dependents
+    build_to: source

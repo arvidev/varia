@@ -1,0 +1,26 @@
+name: varia_flutter
+description: >-
+  Flutter bindings for Varia: VariaScope, context.feature, FeatureBuilder, an in-app debug panel and live app state for editors.
+version: 0.0.1
+repository: https://github.com/arvidev/varia/tree/main/packages/varia_flutter
+issue_tracker: https://github.com/arvidev/varia/issues
+topics:
+  - feature-flags
+  - feature-toggles
+  - flutter
+  - remote-config
+  - debugging
+resolution: workspace
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  varia: ^0.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

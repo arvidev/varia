@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # varia check compares against the PR base
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+
+      - name: Analyze
+        run: |
+          dart analyze --fatal-infos packages/varia packages/varia_generator packages/varia_cli
+          (cd packages/varia_flutter && flutter analyze --fatal-infos)
+          (cd example && flutter analyze --fatal-infos)
+
+      - name: Test
+        run: |
+          (cd packages/varia && dart test)
+          (cd packages/varia_cli && dart test)
+          (cd packages/varia_flutter && flutter test)
+          (cd example && dart run build_runner build && flutter test)
+          (cd vscode && npm ci && npm test)
+          (cd packages/varia_lints && dart pub get && dart test)
+
+      - name: Generated code is up to date
+        run: git diff --exit-code example/lib/varia.g.dart
+
+      # Dogfooding: shipped variants of the example app must not be edited.
+      - name: varia check
+        if: github.event_name == 'pull_request'
+        working-directory: example
+        run: dart run varia_cli:varia check --base origin/${{ github.base_ref }}

@@ -1,0 +1,10 @@
+# Development: everything that is ready to try is on.
+name: dev
+features:
+  checkout: auto
+  pix: auto
+  promo_banner: auto
+flags:
+  checkout_v2: true
+  pix: true
+  promo_banner: true

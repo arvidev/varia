@@ -1,0 +1,27 @@
+name: varia_cli
+description: >-
+  Varia command line: create variants by addition, block edits to shipped variants in CI, rename, clean up and report what runs where.
+version: 0.0.1
+repository: https://github.com/arvidev/varia/tree/main/packages/varia_cli
+issue_tracker: https://github.com/arvidev/varia/issues
+topics:
+  - feature-flags
+  - cli
+  - ci
+  - code-generation
+resolution: workspace
+
+environment:
+  sdk: ^3.6.0
+
+executables:
+  varia: varia
+
+dependencies:
+  args: ^2.6.0
+  path: ^1.9.0
+  varia: ^0.0.1
+  yaml: ^3.1.0
+
+dev_dependencies:
+  test: ^1.25.0

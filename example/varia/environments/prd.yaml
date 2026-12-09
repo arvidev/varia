@@ -1,0 +1,6 @@
+# Production. Remote flags can still change "auto" features at runtime.
+name: prd
+features:
+  checkout: v1        # pinned until v2 finishes its rollout
+  pix: auto           # needs checkout v2, so it stays off for now
+  promo_banner: off   # campaign over

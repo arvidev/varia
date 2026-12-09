@@ -1,0 +1,219 @@
+{
+  "name": "varia-vscode",
+  "displayName": "Varia: feature variants",
+  "description": "Create, browse and protect toggleable feature variants (v1, v2, v3…) for Dart and Flutter.",
+  "version": "0.0.1",
+  "publisher": "arvidev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/arvidev/varia.git",
+    "directory": "vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "flutter",
+    "dart",
+    "feature flags",
+    "trunk-based"
+  ],
+  "main": "./out/src/extension.js",
+  "activationEvents": [
+    "workspaceContains:**/varia.yaml",
+    "onDebugResolve:dart"
+  ],
+  "contributes": {
+    "configuration": {
+      "title": "Varia",
+      "properties": {
+        "varia.command": {
+          "type": "string",
+          "default": "dart run varia_cli:varia",
+          "description": "Command used to run the varia CLI (run from the folder that contains varia.yaml)."
+        },
+        "varia.runBuildRunner": {
+          "type": "boolean",
+          "default": true,
+          "description": "Offer to run build_runner after creating a variant."
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "varia",
+          "title": "Varia",
+          "icon": "media/varia.svg"
+        }
+      ]
+    },
+    "views": {
+      "varia": [
+        {
+          "id": "varia.features",
+          "name": "Features",
+          "contextualTitle": "Varia"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "varia.features",
+        "contents": "No varia.yaml found in this workspace.\n[Run varia init](command:varia.init)"
+      }
+    ],
+    "commands": [
+      {
+        "command": "varia.refresh",
+        "title": "Refresh",
+        "category": "Varia",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "varia.newVariant",
+        "title": "New Variant…",
+        "category": "Varia",
+        "icon": "$(add)"
+      },
+      {
+        "command": "varia.fork",
+        "title": "Fork into Newer Variant",
+        "category": "Varia",
+        "icon": "$(repo-forked)"
+      },
+      {
+        "command": "varia.check",
+        "title": "Check Shipped Variants",
+        "category": "Varia",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "varia.cleanup",
+        "title": "Cleanup Report",
+        "category": "Varia",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "varia.init",
+        "title": "Init (create varia.yaml and environments)",
+        "category": "Varia"
+      },
+      {
+        "command": "varia.openVariant",
+        "title": "Open Variant",
+        "category": "Varia"
+      },
+      {
+        "command": "varia.runtime.setVariant",
+        "title": "Override Variant in Running App…",
+        "category": "Varia",
+        "icon": "$(pinned)"
+      },
+      {
+        "command": "varia.runtime.setFlag",
+        "title": "Override Flag in Running App…",
+        "category": "Varia",
+        "icon": "$(settings)"
+      },
+      {
+        "command": "varia.runtime.clear",
+        "title": "Reset Overrides in Running App",
+        "category": "Varia",
+        "icon": "$(clear-all)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "varia.refresh",
+          "when": "view == varia.features",
+          "group": "navigation@1"
+        },
+        {
+          "command": "varia.check",
+          "when": "view == varia.features",
+          "group": "navigation@2"
+        },
+        {
+          "command": "varia.cleanup",
+          "when": "view == varia.features",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "varia.newVariant",
+          "when": "view == varia.features && viewItem =~ /^(feature|variant)/",
+          "group": "inline"
+        },
+        {
+          "command": "varia.newVariant",
+          "when": "view == varia.features && viewItem =~ /^(feature|variant)/",
+          "group": "varia@1"
+        },
+        {
+          "command": "varia.runtime.setVariant",
+          "when": "view == varia.features && viewItem == runtimeFeature",
+          "group": "inline"
+        },
+        {
+          "command": "varia.runtime.setFlag",
+          "when": "view == varia.features && viewItem == runtimeFlag",
+          "group": "inline"
+        },
+        {
+          "command": "varia.runtime.clear",
+          "when": "view == varia.features && viewItem == runtime",
+          "group": "inline"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "varia.newVariant",
+          "when": "varia.active && (explorerResourceIsFolder || resourceExtname == .dart)",
+          "group": "varia@1"
+        },
+        {
+          "command": "varia.fork",
+          "when": "varia.active && resourceExtname == .dart",
+          "group": "varia@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "varia.openVariant",
+          "when": "false"
+        },
+        {
+          "command": "varia.fork",
+          "when": "varia.active && resourceExtname == .dart"
+        },
+        {
+          "command": "varia.runtime.setVariant",
+          "when": "false"
+        },
+        {
+          "command": "varia.runtime.setFlag",
+          "when": "false"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "test": "npm run compile && node --test out/test/model.test.js",
+    "package": "npm run compile && vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.0.0",
+    "typescript": "^5.6.0"
+  }
+}

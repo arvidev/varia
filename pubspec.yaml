@@ -1,0 +1,15 @@
+name: varia_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+workspace:
+  - packages/varia
+  - packages/varia_flutter
+  - packages/varia_generator
+  - packages/varia_cli
+  - example
+
+dev_dependencies:
+  lints: ^6.0.0
