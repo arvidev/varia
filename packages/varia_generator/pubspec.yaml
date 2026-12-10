@@ -1,7 +1,7 @@
 name: varia_generator
 description: >-
   build_runner generator for Varia: turns @Feature and @Variant annotations into the registry of features and variants (lib/varia.g.dart).
-version: 0.0.1
+version: 0.0.2
 repository: https://github.com/arvidev/varia/tree/main/packages/varia_generator
 issue_tracker: https://github.com/arvidev/varia/issues
 topics:
@@ -18,4 +18,4 @@ dependencies:
   build: ^5.0.0
   glob: ^2.2.0
   source_gen: ^4.3.1
-  varia: ^0.0.1
+  varia: ^0.0.2

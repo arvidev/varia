@@ -1,5 +1,7 @@
 # CLI do Varia: referência
 
+> 🇺🇸 [English](cli.md)
+
 O CLI entra no app como dependência de desenvolvimento:
 `flutter pub add dev:varia_cli` (veja a [instalação](../README.pt-BR.md#1-instalar)).
 Para chamar só `varia` em qualquer pasta: `dart pub global activate varia_cli`.

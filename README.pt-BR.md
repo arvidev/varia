@@ -635,7 +635,7 @@ Acrescente ao `analysis_options.yaml` **da raiz** do app:
 
 ```yaml
 plugins:
-  varia_lints: ^0.0.1
+  varia_lints: ^0.0.2
 ```
 
 Reinicie o analisador (no VS Code: **Dart: Restart Analysis Server**). Os
@@ -653,7 +653,7 @@ Para ligar a opcional:
 ```yaml
 plugins:
   varia_lints:
-    version: ^0.0.1
+    version: ^0.0.2
     diagnostics:
       varia_prefer_extends: true
 ```
@@ -715,6 +715,14 @@ get_it. Rode com `flutter run` dentro de `example/`.
 | `varia_cli` | Comando `varia`: `init`, `status`, `variant`, `fork`, `rename`, `check`, `cleanup`, `report`. |
 | `varia_lints` | Plugin do analyzer: avisos no editor. |
 | `vscode/` | Extensão do VS Code: features, criação de versões e o app rodando. |
+
+### Manutenção deste repositório
+
+É um workspace do pub: `flutter pub get` na raiz resolve todos os pacotes. A
+página de cada pacote no pub.dev é gerada a partir do README em inglês e de
+`docs/` por `dart run tool/sync_readmes.dart`, então edite sempre a fonte. Uma
+versão nova sai com `tool/release.sh 0.0.3`, depois de ajustar a versão nos
+`pubspec.yaml` e nos `CHANGELOG.md` dos pacotes.
 
 ### Por que isso existe
 

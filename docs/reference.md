@@ -3,7 +3,7 @@
 > 🇧🇷 [Versão em português](referencia.pt-BR.md)
 
 Every parameter you can use. For terminal commands see the
-[CLI reference](../packages/varia_cli/README.md).
+[CLI reference](cli.md).
 
 - [`@Feature`](#feature)
 - [`@Variant`](#variant)

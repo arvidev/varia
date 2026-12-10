@@ -618,7 +618,7 @@ Add to the app's **root** `analysis_options.yaml`:
 
 ```yaml
 plugins:
-  varia_lints: ^0.0.1
+  varia_lints: ^0.0.2
 ```
 
 Restart the analyzer (VS Code: **Dart: Restart Analysis Server**). Warnings
@@ -636,7 +636,7 @@ To turn on the opt-in one:
 ```yaml
 plugins:
   varia_lints:
-    version: ^0.0.1
+    version: ^0.0.2
     diagnostics:
       varia_prefer_extends: true
 ```
@@ -682,7 +682,7 @@ dependency. Run `flutter run` inside `example/`.
 
 ## Reference
 
-- **[CLI commands](packages/varia_cli/README.md)**: every command, its options
+- **[CLI commands](docs/cli.md)**: every command, its options
   and the `check` rules.
 - **[Annotations and API](docs/reference.md)**: every parameter of
   `@Feature`, `@Variant`, `Varia`, the environment file, the widgets and flag
@@ -698,6 +698,14 @@ dependency. Run `flutter run` inside `example/`.
 | `varia_cli` | The `varia` command: `init`, `status`, `variant`, `fork`, `rename`, `check`, `cleanup`, `report`. |
 | `varia_lints` | Analyzer plugin: editor warnings. |
 | `vscode/` | VS Code extension: features, creating versions and the running app. |
+
+### Maintaining this repository
+
+This is a Dart pub workspace: `flutter pub get` at the root resolves every
+package. The pub.dev page of each package is generated from this README and
+`docs/` by `dart run tool/sync_readmes.dart`, so always edit the source. A new
+version ships with `tool/release.sh 0.0.3`, after setting the version in the
+packages' `pubspec.yaml` and `CHANGELOG.md`.
 
 ### Why this exists
 

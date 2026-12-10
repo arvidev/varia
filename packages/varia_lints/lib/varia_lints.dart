@@ -4,7 +4,7 @@
 ///
 /// ```yaml
 /// plugins:
-///   varia_lints: ^0.0.1
+///   varia_lints: ^0.0.2
 /// ```
 ///
 /// The analysis server loads `package:varia_lints/main.dart`; this library

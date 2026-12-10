@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## 0.0.2 (2026-12-09)
+
+### Changed
+- Página de cada pacote no pub.dev com o guia completo do repositório mais a referência do pacote, gerada por `tool/sync_readmes.dart` a partir de `README.md` e `docs/`.
+- Referências do CLI, do gerador e do plugin do analyzer em `docs/cli.md`, `docs/generator.md` e `docs/lints.md`.
+
+### Added
+- `tool/release.sh`: release de uma versão (checagens, commit `vX.Y.Z`, tag, push e publicação dos pacotes na ordem certa).
+
 ## 0.0.1 (2026-12-09)
 
 Primeira versão.

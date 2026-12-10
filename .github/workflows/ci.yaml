@@ -32,6 +32,9 @@ jobs:
           (cd vscode && npm ci && npm test)
           (cd packages/varia_lints && dart pub get && dart test)
 
+      - name: Package READMEs are up to date
+        run: dart run tool/sync_readmes.dart --check
+
       - name: Generated code is up to date
         run: git diff --exit-code example/lib/varia.g.dart
 
