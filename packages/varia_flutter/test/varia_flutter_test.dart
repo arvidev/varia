@@ -55,6 +55,23 @@ void main() {
     expect(find.text('Hello v2'), findsOneWidget);
   });
 
+  testWidgets('rebuilds do not repeat exposures', (tester) async {
+    final events = <Exposure>[];
+    final flags = MapFlagProvider();
+    final varia = Varia(
+      features: buildVaria().features.toList(),
+      flags: flags,
+      observers: [ExposureCallback(events.add)],
+    );
+    await tester.pumpWidget(app(varia));
+    await tester.pumpWidget(app(varia)); // rebuild
+    expect(events.map((e) => '${e.featureId}@${e.variantId}'), ['greeting@v1']);
+
+    flags.set('greeting_v2', true);
+    await tester.pump();
+    expect(events.map((e) => e.variantId), ['v1', 'v2']);
+  });
+
   testWidgets('shows the off builder', (tester) async {
     await tester.pumpWidget(app(buildVaria(
       env: 'name: prd\nfeatures:\n  greeting: off',

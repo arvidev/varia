@@ -177,7 +177,9 @@ dart run build_runner build
 ```
 
 This reads the annotations and writes `lib/varia.g.dart` with every feature
-and version. **Run it again whenever you create, rename or delete a version.**
+and version, plus `lib/varia.manifest.json` for the CLI and the editor (it
+lets ids and flags come from constants). **Run it again whenever you create,
+rename or delete a version, and commit both files.**
 
 Check what was found:
 
@@ -346,6 +348,10 @@ Run it on every pull request (GitHub Actions):
 
 Urgent bug in shipped code? `--allow welcome@v1` accepts the edit; explain why
 in the pull request.
+
+Shared code the versions depend on (models, API client, design system) can be
+protected too, in `varia.yaml`: `protected_paths: [lib/core/**]`. Editing or
+deleting files there then fails `check`; adding new ones is fine.
 
 #### 10. Release to production
 
@@ -559,6 +565,38 @@ Future<void> sync() async {
 Then `Varia(..., flags: flags)`. Remote values win over the environment file,
 and changes reach the app immediately.
 
+#### Analytics: which version each user saw
+
+To measure a rollout or run an A/B test you need to know which version each
+user actually got. Register an observer:
+
+```dart
+Varia(
+  ...,
+  observers: [
+    ExposureCallback((exposure) {
+      FirebaseAnalytics.instance.logEvent(
+        name: 'variant_exposure',
+        parameters: exposure.toMap(),
+        // {feature: checkout, variant: v2, reason: flag, flag: checkout_v2,
+        //  environment: prd, app_version: 4.2.0}
+      );
+    }),
+  ],
+);
+```
+
+- An exposure is reported when the app **uses** a feature (`context.feature`,
+  `FeatureBuilder`, `get`, `create`), not when the panel or the report only
+  look at it.
+- **Once per feature and version**: rebuilding a screen doesn't repeat it; a
+  flag change, override or new environment that switches the version reports
+  again. A feature that is off reports `variant: off`.
+- Works with any tool (Amplitude, Mixpanel, PostHog, your API). For several
+  destinations, pass several observers, or extend `VariaObserver`.
+- An observer that throws never breaks the feature: the error goes to the
+  zone's error handler.
+
 #### Versions with dependencies (repositories, services, controllers)
 
 Constructor parameters of a version come from your DI container:
@@ -611,7 +649,7 @@ Varia(
 
 ```bash
 cd vscode && npm install && npm run package
-code --install-extension varia-vscode-0.0.1.vsix
+code --install-extension varia-0.0.3.vsix
 ```
 
 A **Varia** panel shows up in the sidebar with two parts:
@@ -634,7 +672,7 @@ Add to the app's **root** `analysis_options.yaml`:
 
 ```yaml
 plugins:
-  varia_lints: ^0.0.2
+  varia_lints: ^0.0.3
 ```
 
 Restart the analyzer (VS Code: **Dart: Restart Analysis Server**). Warnings
@@ -652,10 +690,17 @@ To turn on the opt-in one:
 ```yaml
 plugins:
   varia_lints:
-    version: ^0.0.2
+    version: ^0.0.3
     diagnostics:
       varia_prefer_extends: true
 ```
+
+**Quick fixes** (light bulb in the editor, `Ctrl+.` / `Cmd+.`):
+
+| Warning | Fix |
+|---|---|
+| `varia_direct_variant_use` | Replaces `CheckoutV1()` with `context.feature<CheckoutEntry>()` (when a `BuildContext` is at hand, or inside a `State`) or `varia.get<CheckoutEntry>()` (when a `Varia` is in scope), adding the imports. |
+| `varia_prefer_extends` | Replaces `implements CheckoutEntry` with `extends CheckoutEntry`. |
 
 Generated code (`*.g.dart`) and tests are not flagged. Editing a shipped
 version is still caught by `varia check` (step 9), since it needs git history.
@@ -878,6 +923,7 @@ final varia = Varia(
 | `appVersion` | unknown | **If unknown, only variants without app-version limits run.** |
 | `flags` | empty `MapFlagProvider` | Remote flag source (usually a `FlagAdapter`). |
 | `overrides` | `InMemoryOverrideStore` | Debug panel choices. |
+| `observers` | none | Receive exposures (which version each feature used), e.g. for analytics. |
 | `locator` | none | Resolves constructor dependencies: `GetIt.I.get`, `Modular.get`. |
 
 | Method | |
@@ -894,6 +940,22 @@ Let your DI container hand out the active variant:
 ```dart
 getIt.registerFactory<PaymentController>(() => varia.create<PaymentController>());
 ```
+
+---
+
+### Observers (analytics)
+
+| API | |
+|---|---|
+| `Varia(observers: [...])` | Receive events, e.g. to log exposures to analytics. |
+| `ExposureCallback((Exposure e) {...})` | Observer from a function. |
+| `VariaObserver` | Base class; override `onExposure`. |
+| `Exposure` | `featureId`, `variantId` (null = off), `reason`, `flag`, `environment`, `appVersion`, `isOff`, `toMap()` (flat map for `logEvent`). |
+
+Exposures are reported when a feature is **used** (`get`, `maybeGet`,
+`create`, `maybeCreate`, `context.feature`, `FeatureBuilder`), once per
+feature and version; a switch to another version reports again. Errors thrown
+by an observer go to the zone's error handler and never break the feature.
 
 ---
 

@@ -36,7 +36,7 @@ jobs:
         run: dart run tool/sync_readmes.dart --check
 
       - name: Generated code is up to date
-        run: git diff --exit-code example/lib/varia.g.dart
+        run: git diff --exit-code example/lib/varia.g.dart example/lib/varia.manifest.json
 
       # Dogfooding: shipped variants of the example app must not be edited.
       - name: varia check

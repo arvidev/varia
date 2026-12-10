@@ -1,3 +1,7 @@
+## 0.0.3
+
+- `observers`, `VariaObserver`, `ExposureCallback` and `Exposure`: report which version each feature used, once per feature and version, for analytics and A/B tests.
+
 ## 0.0.2
 
 - Documentation: the pub.dev page now has the complete Varia guide plus this package's reference.

@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## 0.0.3 (2026-12-10)
+
+### Added
+- `varia`: observers de exposição (`observers`, `VariaObserver`, `ExposureCallback`, `Exposure`) para analytics e testes A/B, uma vez por feature e versão.
+- `varia_lints`: correções rápidas (`context.feature<T>()` / `varia.get<T>()` e `extends`), testadas de ponta a ponta pelo servidor de linguagem do Dart.
+- Testes do gerador, mais testes do scanner do CLI e da extensão do VS Code.
+- Extensão do VS Code pronta para o Marketplace (ícone, banner, links) e `tool/publish_vscode.sh` (Marketplace e Open VSX). Publicada como `arvidev.varia`.
+- `protected_paths` no `varia.yaml`: o `check` trata código compartilhado como publicado (`--allow path:<padrão>` para exceções).
+- `lib/varia.manifest.json` gerado pelo `varia_generator`: o CLI e a extensão entendem ids e flags escritos com constantes e avisam quando o manifesto está desatualizado.
+
 ## 0.0.2 (2026-12-09)
 
 ### Changed

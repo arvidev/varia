@@ -194,7 +194,7 @@ Report buildReport(VariaProject project, {List<String>? versions}) {
               maxAppVersion: v.maxAppVersion,
               isDefault: v.isDefault,
               status: v.status,
-              requires: _parseRequires(v.requiresSource),
+              requires: v.requires,
             ),
         ]),
   ];
@@ -242,20 +242,4 @@ List<String> _versionsInCode(ProjectScan scan) {
               ? AppVersion(first.major - 1, 99)
               : null;
   return [if (below != null) '$below', for (final v in sorted) '$v'];
-}
-
-Map<String, List<String>> _parseRequires(String? source) {
-  if (source == null) return const {};
-  try {
-    final json = source
-        .replaceAll("'", '"')
-        .replaceAllMapped(RegExp(r',\s*([}\]])'), (m) => m[1]!);
-    final decoded = jsonDecode(json) as Map<String, Object?>;
-    return {
-      for (final e in decoded.entries)
-        e.key: [for (final v in e.value as List<Object?>) '$v'],
-    };
-  } on Object {
-    return const {};
-  }
 }

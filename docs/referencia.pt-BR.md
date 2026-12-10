@@ -141,6 +141,7 @@ final varia = Varia(
 | `appVersion` | desconhecida | Versão do app. **Se desconhecida, só rodam versões sem `minAppVersion`/`maxAppVersion`.** |
 | `flags` | `MapFlagProvider()` vazio | De onde vêm as flags remotas (normalmente um `FlagAdapter`). |
 | `overrides` | `InMemoryOverrideStore()` | Onde ficam as escolhas do painel. |
+| `observers` | nenhum | Recebem as exposições (qual versão cada feature usou), por exemplo para analytics. |
 | `locator` | nenhum | Função que entrega dependências: `GetIt.I.get`, `Modular.get`. Necessário se alguma versão tem parâmetros no construtor. |
 
 | Método | O que faz |
@@ -160,6 +161,22 @@ Para o seu DI entregar a versão ativa sem o resto do app conhecer o Varia:
 ```dart
 getIt.registerFactory<PagamentoController>(() => varia.create<PagamentoController>());
 ```
+
+---
+
+## Observers (analytics)
+
+| API | O que faz |
+|---|---|
+| `Varia(observers: [...])` | Recebe eventos, por exemplo para registrar exposições no analytics. |
+| `ExposureCallback((Exposure e) {...})` | Observer a partir de uma função. |
+| `VariaObserver` | Classe base; sobrescreva `onExposure`. |
+| `Exposure` | `featureId`, `variantId` (null = desligada), `reason`, `flag`, `environment`, `appVersion`, `isOff`, `toMap()` (mapa simples para `logEvent`). |
+
+A exposição é registrada quando a feature é **usada** (`get`, `maybeGet`,
+`create`, `maybeCreate`, `context.feature`, `FeatureBuilder`), uma vez por
+feature e versão; trocar de versão registra de novo. Erros lançados por um
+observer vão para o tratador de erros da zona e nunca quebram a feature.
 
 ---
 

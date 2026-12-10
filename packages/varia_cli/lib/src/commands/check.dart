@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 import 'package:varia/varia.dart';
 
@@ -18,8 +19,9 @@ class CheckCommand extends VariaCommand {
           help: 'Git ref to compare the working tree with '
               '(in CI: origin/main or the PR target).')
       ..addMultiOption('allow',
-          help: 'Accept edits to a shipped variant, e.g. --allow checkout@v1 '
-              '(for real hotfixes; explain why in the PR). '
+          help: 'Accept edits to a shipped variant (--allow checkout@v1) or '
+              'to protected paths (--allow path:lib/core/api.dart, globs '
+              'allowed). For real hotfixes; explain why in the PR. '
               'Also read from VARIA_ALLOW (comma separated).');
   }
 
@@ -51,32 +53,58 @@ class CheckCommand extends VariaCommand {
       out.writeln(dim(note));
     }
     for (final violation in result.violations) {
-      final key = '${violation.variant.featureId}@${violation.variant.id}';
       out
-        ..writeln(red('✗ $key: ${violation.reason} (${violation.variant.status.name})'))
+        ..writeln(red('✗ ${violation.label}: ${violation.reason}'))
         ..writeln('    ${violation.paths.join('\n    ')}');
     }
     if (result.violations.isEmpty) {
+      final patterns = project.config.protectedPaths.length;
       out.writeln(green('✓ No shipped variant was edited '
-          '(${result.protectedCount} protected).'));
+          '(${result.protectedCount} protected'
+          '${patterns == 0 ? '' : ', $patterns protected path patterns'}).'));
       return 0;
     }
-    final first = result.violations.first.variant;
-    out
-      ..writeln()
-      ..writeln('Shipped variants are immutable: users are running them.')
-      ..writeln('Create a new variant and make the change there:')
-      ..writeln('    varia variant ${first.featureId} --from ${first.id}')
-      ..writeln('Fixing a bug in shipped code (hotfix)? Re-run with')
-      ..writeln('    --allow ${first.featureId}@${first.id}')
-      ..writeln('and explain why in the pull request.');
+    final variant =
+        result.violations.map((v) => v.variant).nonNulls.firstOrNull;
+    final path = result.violations.where((v) => v.variant == null).firstOrNull;
+    out.writeln();
+    if (variant != null) {
+      out
+        ..writeln('Shipped variants are immutable: users are running them.')
+        ..writeln('Create a new variant and make the change there:')
+        ..writeln('    varia variant ${variant.featureId} --from ${variant.id}')
+        ..writeln('Fixing a bug in shipped code (hotfix)? Re-run with')
+        ..writeln('    --allow ${variant.featureId}@${variant.id}')
+        ..writeln('and explain why in the pull request.');
+    }
+    if (path != null) {
+      out
+        ..writeln('Protected paths hold code shared by shipped variants: a '
+            'change there changes them too.')
+        ..writeln('Add new code instead (a new file, or a new variant that '
+            'uses it). Intended change? Re-run with')
+        ..writeln('    --allow path:${path.paths.first}')
+        ..writeln('and explain why in the pull request.');
+    }
     return 1;
   }
 }
 
 class Violation {
-  Violation(this.variant, this.reason, this.paths);
-  final SourceVariant variant;
+  Violation(SourceVariant this.variant, String reason, this.paths)
+      : pattern = null,
+        label = '${variant.featureId}@${variant.id}',
+        reason = '$reason (${variant.status.name})';
+
+  /// A change to a file under `protected_paths`.
+  Violation.path(String path, String this.pattern, this.reason)
+      : variant = null,
+        label = path,
+        paths = [path];
+
+  final SourceVariant? variant;
+  final String? pattern;
+  final String label;
   final String reason;
   final List<String> paths;
 }
@@ -96,15 +124,20 @@ Future<CheckResult> checkShippedVariants({
   final config = project.config;
   final result = CheckResult();
 
-  // Shipped state = the base revision.
-  final baseFiles = <String, String>{};
-  for (final path in await git.grep(
-      base, r'@(\w+\.)?(Feature|Variant)\s*\(', config.sourceDirs)) {
-    if (path.endsWith('.g.dart')) continue;
-    final content = await git.show(base, path);
-    if (content != null) baseFiles[path] = content;
+  // Shipped state = the base revision, resolved with its manifest when that
+  // manifest matches the base sources.
+  final baseFiles = {
+    for (final MapEntry(key: path, value: content)
+        in (await git.readFiles(base, config.sourceDirs)).entries)
+      if (path.endsWith('.dart') && !path.endsWith('.g.dart')) path: content,
+  };
+  final baseManifest = VariaManifest.tryParse(await git.show(base, manifestPath));
+  final usable = baseManifest != null && baseManifest.isFreshFor(baseFiles);
+  if (baseManifest != null && !usable) {
+    result.notes.add('$manifestPath at $base is out of date; variants with '
+        'constant ids are not checked');
   }
-  final baseScan = ProjectScan(baseFiles);
+  final baseScan = ProjectScan(baseFiles, manifest: usable ? baseManifest : null);
 
   final protectedPins = <String, Set<String>>{}; // feature → variant ids
   for (final env in config.protectedEnvironments) {
@@ -199,6 +232,33 @@ Future<CheckResult> checkShippedVariants({
       continue;
     }
     result.violations.add(Violation(variant, reason, touched));
+  }
+
+  // Shared code listed in protected_paths.
+  if (config.protectedPaths.isNotEmpty) {
+    final patterns = [for (final p in config.protectedPaths) Glob(p)];
+    final allowedPaths = [
+      for (final a in allowed)
+        if (a.startsWith('path:')) Glob(a.substring('path:'.length)),
+    ];
+    final reported = {for (final v in result.violations) ...v.paths};
+    for (final change in await git.diff(base, const [])) {
+      if (change.status == 'A' || reported.contains(change.path)) continue;
+      final path = posixPath(change.path);
+      final pattern = patterns.where((g) => g.matches(path)).firstOrNull;
+      if (pattern == null) continue;
+      if (allowedPaths.any((g) => g.matches(path))) {
+        result.notes.add('allowed edit to protected path $path');
+        continue;
+      }
+      result.violations.add(Violation.path(
+        path,
+        pattern.pattern,
+        change.isRemoval
+            ? 'protected path removed (protected_paths: ${pattern.pattern})'
+            : 'protected path edited (protected_paths: ${pattern.pattern})',
+      ));
+    }
   }
   return result;
 }

@@ -1,3 +1,7 @@
+## 0.0.3
+
+- Tested: widget rebuilds do not repeat exposures.
+
 ## 0.0.2
 
 - Documentation: the pub.dev page now has the complete Varia guide plus this package's reference.

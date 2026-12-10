@@ -132,6 +132,7 @@ final varia = Varia(
 | `appVersion` | unknown | **If unknown, only variants without app-version limits run.** |
 | `flags` | empty `MapFlagProvider` | Remote flag source (usually a `FlagAdapter`). |
 | `overrides` | `InMemoryOverrideStore` | Debug panel choices. |
+| `observers` | none | Receive exposures (which version each feature used), e.g. for analytics. |
 | `locator` | none | Resolves constructor dependencies: `GetIt.I.get`, `Modular.get`. |
 
 | Method | |
@@ -148,6 +149,22 @@ Let your DI container hand out the active variant:
 ```dart
 getIt.registerFactory<PaymentController>(() => varia.create<PaymentController>());
 ```
+
+---
+
+## Observers (analytics)
+
+| API | |
+|---|---|
+| `Varia(observers: [...])` | Receive events, e.g. to log exposures to analytics. |
+| `ExposureCallback((Exposure e) {...})` | Observer from a function. |
+| `VariaObserver` | Base class; override `onExposure`. |
+| `Exposure` | `featureId`, `variantId` (null = off), `reason`, `flag`, `environment`, `appVersion`, `isOff`, `toMap()` (flat map for `logEvent`). |
+
+Exposures are reported when a feature is **used** (`get`, `maybeGet`,
+`create`, `maybeCreate`, `context.feature`, `FeatureBuilder`), once per
+feature and version; a switch to another version reports again. Errors thrown
+by an observer go to the zone's error handler and never break the feature.
 
 ---
 

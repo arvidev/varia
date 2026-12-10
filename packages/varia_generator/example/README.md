@@ -3,10 +3,10 @@
 ```yaml
 # pubspec.yaml
 dependencies:
-  varia_flutter: ^0.0.2
+  varia_flutter: ^0.0.3
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.2
+  varia_generator: ^0.0.3
 ```
 
 ```dart

@@ -22,12 +22,14 @@ class StatusCommand extends VariaCommand {
   Future<int> run() async {
     final project = loadProject();
     final scan = project.scan();
+    final manifestState = project.manifest(project.sources()).state;
     final environments = project.environments();
     final issues = [...scan.warnings, ..._environmentIssues(scan, environments)];
 
     if (argResults!['json'] as bool) {
       out.writeln(const JsonEncoder.withIndent('  ').convert({
         'environments': environments.keys.toList(),
+        'manifest': manifestState.name,
         'protectedEnvironments': project.config.protectedEnvironments,
         'features': [
           for (final feature in scan.features)

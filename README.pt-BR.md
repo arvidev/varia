@@ -166,8 +166,9 @@ dart run build_runner build
 ```
 
 Isso lê as anotações e cria `lib/varia.g.dart` com a lista de todas as
-features e versões. **Rode de novo sempre que criar, renomear ou apagar uma
-versão.**
+features e versões, mais o `lib/varia.manifest.json` usado pelo CLI e pelo
+editor (ele permite ids e flags em constantes). **Rode de novo sempre que
+criar, renomear ou apagar uma versão, e commite os dois arquivos.**
 
 Para conferir o que foi encontrado:
 
@@ -344,6 +345,11 @@ Coloque no CI para rodar em todo PR (GitHub Actions):
 
 Bug urgente em código publicado? `--allow welcome@v1` aceita a edição; explique
 o motivo no PR.
+
+O código compartilhado do qual as versões dependem (models, cliente de API,
+design system) também pode ser protegido, no `varia.yaml`:
+`protected_paths: [lib/core/**]`. Editar ou apagar arquivos ali passa a falhar
+o `check`; criar arquivos novos continua liberado.
 
 ### 10. Liberar em produção
 
@@ -560,6 +566,38 @@ Future<void> sync() async {
 Depois é só passar ao Varia: `Varia(..., flags: flags)`. O valor remoto vence
 o do arquivo de ambiente, e as mudanças chegam ao app na hora.
 
+### Analytics: qual versão cada usuário viu
+
+Para medir um rollout ou fazer um teste A/B você precisa saber qual versão
+cada usuário recebeu de fato. Registre um observer:
+
+```dart
+Varia(
+  ...,
+  observers: [
+    ExposureCallback((exposure) {
+      FirebaseAnalytics.instance.logEvent(
+        name: 'variant_exposure',
+        parameters: exposure.toMap(),
+        // {feature: checkout, variant: v2, reason: flag, flag: checkout_v2,
+        //  environment: prd, app_version: 4.2.0}
+      );
+    }),
+  ],
+);
+```
+
+- A exposição é registrada quando o app **usa** a feature (`context.feature`,
+  `FeatureBuilder`, `get`, `create`), não quando o painel ou o relatório só
+  consultam.
+- **Uma vez por feature e versão**: redesenhar a tela não repete; uma flag,
+  override ou ambiente que troque a versão registra de novo. Feature desligada
+  registra `variant: off`.
+- Funciona com qualquer ferramenta (Amplitude, Mixpanel, PostHog, sua API).
+  Para vários destinos, passe vários observers ou estenda `VariaObserver`.
+- Um observer que lança erro nunca quebra a feature: o erro vai para o
+  tratador de erros da zona.
+
 ### Versões com dependências (repositórios, services, controllers)
 
 Se o construtor da versão recebe parâmetros, o Varia os pega do seu DI:
@@ -612,7 +650,7 @@ Varia(
 
 ```bash
 cd vscode && npm install && npm run package
-code --install-extension varia-vscode-0.0.1.vsix
+code --install-extension varia-0.0.3.vsix
 ```
 
 Aparece um painel **Varia** na barra lateral com duas partes:
@@ -635,7 +673,7 @@ Acrescente ao `analysis_options.yaml` **da raiz** do app:
 
 ```yaml
 plugins:
-  varia_lints: ^0.0.2
+  varia_lints: ^0.0.3
 ```
 
 Reinicie o analisador (no VS Code: **Dart: Restart Analysis Server**). Os
@@ -653,10 +691,17 @@ Para ligar a opcional:
 ```yaml
 plugins:
   varia_lints:
-    version: ^0.0.2
+    version: ^0.0.3
     diagnostics:
       varia_prefer_extends: true
 ```
+
+**Correções rápidas** (lâmpada no editor, `Ctrl+.` / `Cmd+.`):
+
+| Aviso | Correção |
+|---|---|
+| `varia_direct_variant_use` | Troca `CheckoutV1()` por `context.feature<CheckoutEntry>()` (quando há um `BuildContext` à mão, ou dentro de um `State`) ou `varia.get<CheckoutEntry>()` (quando há um `Varia` no escopo), acrescentando os imports. |
+| `varia_prefer_extends` | Troca `implements CheckoutEntry` por `extends CheckoutEntry`. |
 
 Código gerado (`*.g.dart`) e testes não são apontados. Editar uma versão já
 publicada continua sendo papel do `varia check` (passo 9), porque depende do

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'definitions.dart';
 import 'environment.dart';
 import 'flags.dart';
 import 'listenable.dart';
+import 'observer.dart';
 import 'overrides.dart';
 import 'resolution.dart';
 import 'version.dart';
@@ -24,7 +27,9 @@ class Varia with VariaListenable {
     FlagProvider? flags,
     OverrideStore? overrides,
     VariaLocator? locator,
+    List<VariaObserver> observers = const [],
   })  : _environment = environment,
+        observers = List.unmodifiable(observers),
         _locator = locator,
         appVersion = AppVersion.tryParse(appVersion),
         flags = flags ?? MapFlagProvider(),
@@ -49,6 +54,12 @@ class Varia with VariaListenable {
   final Map<Type, FeatureDefinition> _byType = {};
   final Map<String, Resolution> _resolutions = {};
   final Map<String, Object> _instances = {};
+
+  /// Last exposure reported per feature (variant id, or 'off').
+  final Map<String, String> _exposed = {};
+
+  /// Receive exposures (which variant each feature used), e.g. for analytics.
+  final List<VariaObserver> observers;
 
   final AppVersion? appVersion;
   final VariaLocator? _locator;
@@ -85,7 +96,7 @@ class Varia with VariaListenable {
 
   /// Like [get], but `null` when the feature is off.
   T? maybeGet<T extends Object>() {
-    final variant = _activeVariant<T>();
+    final variant = _activeVariant<T>(expose: true);
     if (variant == null) return null;
     return _instances.putIfAbsent(
       '${featureOf<T>().id}/${variant.id}',
@@ -103,12 +114,40 @@ class Varia with VariaListenable {
   T create<T extends Object>() => _orThrow<T>(maybeCreate<T>());
 
   /// Like [create], but `null` when the feature is off.
-  T? maybeCreate<T extends Object>() => _activeVariant<T>()?.create(_get);
+  T? maybeCreate<T extends Object>() =>
+      _activeVariant<T>(expose: true)?.create(_get);
 
-  VariantDefinition<T>? _activeVariant<T extends Object>() {
+  VariantDefinition<T>? _activeVariant<T extends Object>({bool expose = false}) {
     final feature = featureOf<T>();
-    final variantId = resolve(feature.id).variantId;
-    return variantId == null ? null : feature.variant(variantId);
+    final resolution = resolve(feature.id);
+    final variantId = resolution.variantId;
+    final variant = variantId == null ? null : feature.variant(variantId);
+    if (expose) _expose(resolution, variant?.flag);
+    return variant;
+  }
+
+  /// Reports an exposure once per feature and variant (see [VariaObserver]).
+  void _expose(Resolution resolution, String? flag) {
+    if (observers.isEmpty) return;
+    final key = resolution.variantId ?? FeatureDefinition.offId;
+    if (_exposed[resolution.featureId] == key) return;
+    _exposed[resolution.featureId] = key;
+    final exposure = Exposure(
+      featureId: resolution.featureId,
+      variantId: resolution.variantId,
+      reason: resolution.reason,
+      flag: flag,
+      environment: _environment.name,
+      appVersion: appVersion?.toString(),
+    );
+    for (final observer in observers) {
+      try {
+        observer.onExposure(exposure);
+      } on Object catch (error, stack) {
+        // An analytics failure must never break the feature itself.
+        Zone.current.handleUncaughtError(error, stack);
+      }
+    }
   }
 
   T _orThrow<T extends Object>(T? value) {

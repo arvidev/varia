@@ -7,7 +7,7 @@ It reads every `@Feature` and `@Variant` in your package and writes
 ```yaml
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.2
+  varia_generator: ^0.0.3
 ```
 
 ```bash
@@ -28,15 +28,22 @@ final varia = Varia(features: variaFeatures, locator: GetIt.I.get);
 
 Run it again whenever you create, rename or delete a variant.
 
+It also writes **`lib/varia.manifest.json`**: every feature and variant with
+annotation values already resolved by the analyzer, so ids, flags and
+versions can come from constants (`@Variant(kV2, flag: Flags.v2)`), plus a
+digest of the sources. `varia_cli` and the VS Code extension read it; when
+the sources change and the digest no longer matches, they warn until
+`build_runner` runs again. **Commit it together with `lib/varia.g.dart`.**
+
 ## Example
 
 ```yaml
 ### pubspec.yaml
 dependencies:
-  varia_flutter: ^0.0.2
+  varia_flutter: ^0.0.3
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.2
+  varia_generator: ^0.0.3
 ```
 
 ```dart

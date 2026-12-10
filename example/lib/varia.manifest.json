@@ -1,0 +1,121 @@
+{
+  "generator": "varia_generator",
+  "version": 1,
+  "digest": "fe639537a4cf09a084f430d00ff44fb352b47782e5f4cb2d72759ff5ab810914",
+  "features": [
+    {
+      "id": "checkout",
+      "type": "CheckoutEntry",
+      "path": "lib/features/checkout/checkout.dart",
+      "description": "Checkout flow",
+      "variants": [
+        {
+          "id": "v1",
+          "class": "CheckoutV1",
+          "path": "lib/features/checkout/v1/checkout_v1.dart",
+          "flag": null,
+          "minAppVersion": null,
+          "maxAppVersion": null,
+          "isDefault": true,
+          "status": "live",
+          "requires": {}
+        },
+        {
+          "id": "v2",
+          "class": "CheckoutV2",
+          "path": "lib/features/checkout/v2/checkout_v2.dart",
+          "flag": "checkout_v2",
+          "minAppVersion": "4.2.0",
+          "maxAppVersion": null,
+          "isDefault": false,
+          "status": "rollout",
+          "requires": {}
+        },
+        {
+          "id": "v3",
+          "class": "CheckoutV3",
+          "path": "lib/features/checkout/v3/checkout_v3.dart",
+          "flag": "checkout_v3",
+          "minAppVersion": "4.3.0",
+          "maxAppVersion": null,
+          "isDefault": false,
+          "status": "dev",
+          "requires": {}
+        }
+      ]
+    },
+    {
+      "id": "pix",
+      "type": "PixPayment",
+      "path": "lib/features/pix/pix.dart",
+      "description": "Pix as a payment method",
+      "variants": [
+        {
+          "id": "v1",
+          "class": "PixV1",
+          "path": "lib/features/pix/v1/pix_v1.dart",
+          "flag": "pix",
+          "minAppVersion": null,
+          "maxAppVersion": null,
+          "isDefault": false,
+          "status": "rollout",
+          "requires": {
+            "checkout": [
+              "v2",
+              "v3"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "promo_banner",
+      "type": "PromoBanner",
+      "path": "lib/features/promo_banner/promo_banner.dart",
+      "description": "Seasonal promotion banner",
+      "variants": [
+        {
+          "id": "v1",
+          "class": "PromoBannerV1",
+          "path": "lib/features/promo_banner/v1/promo_banner_v1.dart",
+          "flag": "promo_banner",
+          "minAppVersion": null,
+          "maxAppVersion": null,
+          "isDefault": false,
+          "status": "live",
+          "requires": {}
+        }
+      ]
+    },
+    {
+      "id": "shipping",
+      "type": "ShippingRule",
+      "path": "lib/features/shipping/shipping.dart",
+      "description": "Shipping cost rule",
+      "variants": [
+        {
+          "id": "v1",
+          "class": "ShippingV1",
+          "path": "lib/features/shipping/v1/shipping_v1.dart",
+          "flag": null,
+          "minAppVersion": null,
+          "maxAppVersion": null,
+          "isDefault": true,
+          "status": "live",
+          "requires": {}
+        },
+        {
+          "id": "v2",
+          "class": "ShippingV2",
+          "path": "lib/features/shipping/v2/shipping_v2.dart",
+          "flag": "shipping_v2",
+          "minAppVersion": null,
+          "maxAppVersion": null,
+          "isDefault": false,
+          "status": "dev",
+          "requires": {}
+        }
+      ]
+    }
+  ]
+}

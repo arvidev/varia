@@ -62,7 +62,7 @@ const packages = [
     'Analyzer plugin for **Varia**: warnings in the editor and in '
         '`flutter analyze` when code creates or imports variants directly or '
         'reads flags straight from a flag SDK.',
-    '# analysis_options.yaml (root of the app)\nplugins:\n  varia_lints: ^0.0.2',
+    '# analysis_options.yaml (root of the app)\nplugins:\n  varia_lints: ^0.0.3',
     ['docs/lints.md'],
   ),
 ];

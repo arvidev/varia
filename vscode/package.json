@@ -1,8 +1,13 @@
 {
-  "name": "varia-vscode",
-  "displayName": "Varia: feature variants",
+  "name": "varia",
+  "displayName": "varia",
   "description": "Create, browse and protect toggleable feature variants (v1, v2, v3…) for Dart and Flutter.",
-  "version": "0.0.1",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#8d4b2f",
+    "theme": "dark"
+  },
+  "version": "0.0.3",
   "publisher": "arvidev",
   "license": "MIT",
   "repository": {
@@ -10,17 +15,25 @@
     "url": "https://github.com/arvidev/varia.git",
     "directory": "vscode"
   },
+  "homepage": "https://github.com/arvidev/varia#readme",
+  "bugs": {
+    "url": "https://github.com/arvidev/varia/issues"
+  },
   "engines": {
     "vscode": "^1.90.0"
   },
   "categories": [
-    "Other"
+    "Other",
+    "Debuggers"
   ],
   "keywords": [
     "flutter",
     "dart",
     "feature flags",
-    "trunk-based"
+    "feature toggles",
+    "trunk-based",
+    "remote config",
+    "variants"
   ],
   "main": "./out/src/extension.js",
   "activationEvents": [

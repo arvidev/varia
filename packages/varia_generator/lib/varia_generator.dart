@@ -7,4 +7,4 @@
 library;
 
 export 'builder.dart' show variaRegistryBuilder;
-export 'src/registry_builder.dart' show VariaRegistryBuilder;
+export 'src/registry_builder.dart' show VariaRegistryBuilder, sourcesDigest;

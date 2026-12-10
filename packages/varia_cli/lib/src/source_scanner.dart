@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:varia/varia.dart' show VariantStatus;
 
 /// A `@Feature` found in source.
@@ -7,9 +9,15 @@ class SourceFeature {
     required this.typeName,
     required this.path,
     this.description,
+    this.idIsLiteral = true,
   });
 
+  /// The id; for a non-literal id (a constant) the expression, until the
+  /// manifest resolves it.
   final String id;
+
+  /// Whether the id is a string literal in the source.
+  final bool idIsLiteral;
   final String typeName;
   final String path;
   final String? description;
@@ -31,9 +39,17 @@ class SourceVariant {
     this.isDefault = false,
     this.status = VariantStatus.dev,
     this.requiresSource,
-  });
+    Map<String, List<String>>? requires,
+    this.idIsLiteral = true,
+    this.featureId,
+  }) : requires = requires ?? parseRequiresSource(requiresSource);
 
+  /// The id; for a non-literal id (`@Variant(kV2)`) the expression, until the
+  /// manifest resolves it.
   final String id;
+
+  /// Whether the id is a string literal in the source (needed by `rename`).
+  final bool idIsLiteral;
   final String className;
   final List<String> supertypes;
   final String path;
@@ -53,8 +69,58 @@ class SourceVariant {
   /// Raw source of the `requires: {...}` map, if any.
   final String? requiresSource;
 
+  /// Parsed `requires` (from the source literal or the manifest).
+  final Map<String, List<String>> requires;
+
   /// Filled in by [ProjectScan] once features are known.
   String? featureId;
+
+  /// This variant with the values the generator resolved (constants included).
+  SourceVariant resolved({
+    required String id,
+    required String featureId,
+    String? flag,
+    String? minAppVersion,
+    String? maxAppVersion,
+    required bool isDefault,
+    required VariantStatus status,
+    required Map<String, List<String>> requires,
+  }) =>
+      SourceVariant(
+        id: id,
+        className: className,
+        supertypes: supertypes,
+        path: path,
+        annotationStart: annotationStart,
+        annotationEnd: annotationEnd,
+        args: args,
+        flag: flag,
+        minAppVersion: minAppVersion,
+        maxAppVersion: maxAppVersion,
+        isDefault: isDefault,
+        status: status,
+        requiresSource: requiresSource,
+        requires: requires,
+        idIsLiteral: idIsLiteral,
+        featureId: featureId,
+      );
+}
+
+/// `{'checkout': ['v2', 'v3']}` → map; empty when absent or not a literal.
+Map<String, List<String>> parseRequiresSource(String? source) {
+  if (source == null) return const {};
+  try {
+    final json = source
+        .replaceAll("'", '"')
+        .replaceAllMapped(RegExp(r',\s*([}\]])'), (m) => m[1]!);
+    final decoded = jsonDecode(json) as Map<String, Object?>;
+    return {
+      for (final e in decoded.entries)
+        e.key: [for (final v in e.value! as List<Object?>) '$v'],
+    };
+  } on Object {
+    return const {};
+  }
 }
 
 /// Lightweight, dependency-free scanner for `@Feature` / `@Variant`.
@@ -84,7 +150,8 @@ class SourceScanner {
       final header = _classHeader.matchAsPrefix(structure, close + 1);
       if (header == null) continue;
       final className = header[1]!;
-      final id = _positionalString(args);
+      final literal = _positionalString(args);
+      final id = literal ?? _positionalExpression(args);
       if (id == null) continue;
 
       if (match[1] == 'Feature') {
@@ -93,6 +160,7 @@ class SourceScanner {
           typeName: className,
           path: path,
           description: _namedString(args, 'description'),
+          idIsLiteral: literal != null,
         ));
       } else {
         final status = RegExp(r'\bstatus\s*:\s*(?:\w+\.)?VariantStatus\.(\w+)')
@@ -114,6 +182,7 @@ class SourceScanner {
             orElse: () => VariantStatus.dev,
           ),
           requiresSource: _requires(args),
+          idIsLiteral: literal != null,
         ));
       }
     }
@@ -121,7 +190,14 @@ class SourceScanner {
   }
 
   static String? _positionalString(String args) =>
-      RegExp(r'''^\s*r?(['"])(.*?)\1''', dotAll: true).firstMatch(args)?[2];
+      RegExp(r'''^\s*r?(['"])(.*?)\1\s*(,|$)''', dotAll: true).firstMatch(args)?[2];
+
+  /// First positional argument as written (`kV2`, `Ids.v2`), if not named.
+  static String? _positionalExpression(String args) {
+    final first = args.split(',').first.trim();
+    if (first.isEmpty || RegExp(r'^\w+\s*:').hasMatch(first)) return null;
+    return first;
+  }
 
   static String? _namedString(String args, String name) =>
       RegExp('\\b$name\\s*:\\s*r?([\'"])(.*?)\\1', dotAll: true)

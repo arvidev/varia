@@ -144,3 +144,37 @@ test('runtime descriptions and choices', () => {
     true,
   ]);
 });
+
+import { describeEnvironments, pinnedIn, variantFolder } from '../src/model';
+
+test('environment summary and pins', () => {
+  const feature = status.features[0];
+  assert.equal(describeEnvironments(feature), 'dev=auto  prd=v1');
+  assert.deepEqual(pinnedIn(feature, 'v1'), ['prd']);
+  assert.deepEqual(pinnedIn(feature, 'v2'), []);
+});
+
+test('variantFolder only for folders named after the variant', () => {
+  const [v1, , v2] = status.features[0].variants;
+  assert.equal(variantFolder(v1), 'lib/features/checkout/v1');
+  assert.equal(variantFolder(v2), undefined);
+});
+
+test('resolveTarget accepts Windows paths and trailing slashes', () => {
+  assert.deepEqual(resolveTarget(status, 'lib\\features\\checkout\\v1\\'), {
+    feature: 'checkout',
+    from: 'v1',
+  });
+});
+
+test('createdPaths ignores other lines', () => {
+  assert.deepEqual(createdPaths('would create lib/a.dart\nupdated lib/b.dart\n'), []);
+});
+
+test('runtime flags and off features', () => {
+  const state = parseRuntimeState({ ...runtimeBody, features: [
+    { ...runtimeBody.features[0], active: null, reason: 'environment' },
+  ] })!;
+  assert.equal(describeRuntimeFeature(state.features[0]), 'off · environment');
+  assert.equal(variantChoices(state.features[0]).find((c) => c.label === 'off')?.value, 'off');
+});

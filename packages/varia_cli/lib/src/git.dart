@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 class GitException implements Exception {
@@ -40,6 +41,39 @@ class Git {
         .where((l) => l.isNotEmpty)
         .map((l) => l.substring(l.indexOf(':') + 1))
         .toList();
+  }
+
+  /// Every file under [dirs] at [ref] (path relative to [root] → content),
+  /// read with a single `git cat-file --batch` process.
+  Future<Map<String, String>> readFiles(String ref, List<String> dirs) async {
+    final listing = await run(['ls-tree', '-r', '-z', '--name-only', ref, '--', ...dirs]);
+    final paths = listing.split('\x00').where((p) => p.isNotEmpty).toList();
+    if (paths.isEmpty) return {};
+    final process = await Process.start('git', ['cat-file', '--batch'],
+        workingDirectory: root);
+    final bytes = <int>[];
+    final done = process.stdout.listen(bytes.addAll).asFuture<void>();
+    process.stderr.drain<void>();
+    for (final path in paths) {
+      process.stdin.writeln('$ref:./$path');
+    }
+    await process.stdin.close();
+    await done;
+    await process.exitCode;
+
+    final files = <String, String>{};
+    var offset = 0;
+    for (final path in paths) {
+      final headerEnd = bytes.indexOf(10, offset); // '\n'
+      final header = utf8.decode(bytes.sublist(offset, headerEnd)).split(' ');
+      offset = headerEnd + 1;
+      if (header.length < 3 || header[1] != 'blob') continue; // missing
+      final size = int.parse(header[2]);
+      files[path] = utf8.decode(bytes.sublist(offset, offset + size),
+          allowMalformed: true);
+      offset += size + 1; // content + '\n'
+    }
+    return files;
   }
 
   /// Files changed between [ref] and the working tree.

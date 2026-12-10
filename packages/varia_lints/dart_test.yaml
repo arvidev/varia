@@ -1,0 +1,4 @@
+tags:
+  e2e:
+    # Starts the Dart language server with the plugin (about a minute).
+    timeout: 4m

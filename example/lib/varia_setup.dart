@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -35,6 +36,10 @@ Future<Varia> loadVaria({String environment = environmentName}) async {
       json: prefs.getString('varia.overrides'),
       save: (json) => prefs.setString('varia.overrides', json),
     ),
+    // Which variant each user saw: send it to your analytics / A/B tool.
+    observers: [
+      ExposureCallback((exposure) => debugPrint('varia exposure: $exposure')),
+    ],
     // Variant constructor parameters are resolved here.
     locator: getIt.get,
   );

@@ -21,6 +21,9 @@ source_dirs: [lib]
 environments_dir: varia/environments
 # Variants pinned in these environments are protected even if still "dev".
 protected_environments: [prd]
+# Shared code that shipped variants depend on: `varia check` fails when files
+# here are edited or deleted (new files are fine). Example: [lib/core/**]
+protected_paths: []
 ''',
       for (final env in ['dev', 'stg', 'prd'])
         'varia/environments/$env.yaml': '''

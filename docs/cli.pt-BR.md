@@ -59,6 +59,7 @@ varia/environments/prd.yaml
 source_dirs: [lib]                      # onde procurar @Feature/@Variant
 environments_dir: varia/environments    # onde ficam os ambientes
 protected_environments: [prd]           # versões fixadas aqui ficam protegidas
+protected_paths: [lib/core/**]          # código compartilhado tratado como publicado
 ```
 
 ---
@@ -87,6 +88,12 @@ checkout  Checkout flow
 - `environments` mostra o que cada ambiente diz: `auto` (as flags decidem), `off` (desligada) ou uma versão fixa.
 
 No fim, avisa sobre problemas, como um ambiente fixando uma versão que não existe ou uma variante que não implementa nenhuma feature. **Sai com código `1` se houver algum aviso.**
+
+Ids, flags e versões escritos com **constantes** (`@Variant(kV2, flag:
+Flags.v2)`) vêm do `lib/varia.manifest.json`, gerado pelo `build_runner`. Se o
+manifesto não existe ou está mais velho que as fontes, o `status` avisa
+(`run dart run build_runner build`) e lista só o que consegue ler do texto. No
+`status --json`, aparece como `"manifest": "fresh" | "stale" | "missing"`.
 
 ---
 
@@ -213,7 +220,8 @@ dart run varia_cli:varia rename <feature> <id antigo> <id novo> [opções]
 Depois rode `dart run build_runner build`.
 
 Recusa (código `64`) versões publicadas, porque usuários já dependem do id e da
-flag, e ids que já existem.
+flag, ids que já existem e ids escritos com uma expressão (`@Variant(kV3)`):
+nesse caso, renomeie a constante à mão.
 
 ---
 
@@ -231,6 +239,7 @@ dart run varia_cli:varia check --allow checkout@v1      # aceita edição (hotfi
 |---|---|---|
 | `--base <ref>` | `HEAD` | Com o que comparar (inclui mudanças ainda não commitadas) |
 | `--allow <feature@id>` | - | Aceita a edição de uma versão publicada. Pode repetir. Também lido de `VARIA_ALLOW=checkout@v1,pix@v1` |
+| `--allow path:<padrão>` | - | Aceita a edição em caminhos protegidos, ex.: `path:lib/core/api.dart` ou `path:lib/core/**` |
 
 ### O que é verificado
 
@@ -246,7 +255,36 @@ O estado "publicado" é lido do `--base`: quais versões tinham status diferente
 | Apagar uma versão `deprecated` ainda fixada em algum ambiente | ✗ falha |
 | Apagar uma versão que outra ainda importa (ex.: v2 importa `../v1/...`) | ✗ falha (faça `fork` antes) |
 | Apagar uma versão `deprecated`, não fixada e não importada | ✓ permitido |
-| Qualquer mudança em versão `dev` ou fora das pastas de variante | ✓ não é verificado |
+| Qualquer mudança em versão `dev` ou fora das pastas de variante | ✓ não é verificado (a não ser que esteja em `protected_paths`) |
+
+### Código compartilhado: `protected_paths`
+
+Versões publicadas costumam depender de código compartilhado (models, cliente
+de API, design system). Mudar esse código muda as versões também, então dá
+para protegê-lo no `varia.yaml`:
+
+```yaml
+protected_paths: [lib/core/**, lib/models/**]
+```
+
+| Mudança em `protected_paths` | Resultado |
+|---|---|
+| Editar ou apagar um arquivo | ✗ `protected path edited` / `removed` |
+| Adicionar um arquivo novo | ✓ |
+| `--allow path:lib/core/api.dart` (ou um padrão) | ✓ registrado como permitido |
+
+```
+✗ lib/core/api.dart: protected path edited (protected_paths: lib/core/**)
+    lib/core/api.dart
+```
+
+### Constantes nas anotações
+
+O `check` lê as versões da revisão base. Ids e flags escritos com constantes
+(`@Variant(kV2, flag: Flags.v2)`) são resolvidos pelo `lib/varia.manifest.json`,
+que o `build_runner` gera ao lado do `lib/varia.g.dart`: **commite os dois**.
+Um manifesto que não corresponde mais às fontes é ignorado, e as versões com id
+em constante deixam de ser verificadas.
 
 Exemplo de falha:
 

@@ -127,6 +127,82 @@ void main() {
         contains('class CheckoutV3 extends CheckoutEntry'));
   });
 
+  group('scanner edge cases', () {
+    ({List<SourceFeature> features, List<SourceVariant> variants}) scan(
+            String source) =>
+        SourceScanner().scan('lib/x.dart', source);
+
+    test('ignores annotations in comments and strings', () {
+      final result = scan(r"""
+// @Variant('v9') class Fake extends Checkout {}
+/* @Variant('v8')
+   class Fake2 extends Checkout {} */
+const doc = "@Variant('v7') class Fake3 extends Checkout {}";
+const raw = r'''@Variant('v6') class Fake4 extends Checkout {}''';
+""");
+      expect(result.variants, isEmpty);
+    });
+
+    test('URLs inside strings do not start comments', () {
+      final result = scan('''
+const url = 'https://example.com/path';
+@Variant('v2', flag: 'checkout_v2', description: 'see https://x.dev // not a comment')
+class CheckoutV2 extends Checkout {}
+''');
+      final v = result.variants.single;
+      expect(v.id, 'v2');
+      expect(v.flag, 'checkout_v2');
+    });
+
+    test('prefixed, multi-line annotation with other annotations around', () {
+      final result = scan('''
+@immutable
+@varia.Variant(
+  'v3', // the newest
+  flag: "checkout_v3",
+  isDefault: true,
+  status: varia.VariantStatus.rollout,
+  requires: {
+    'auth': ['v2', 'v3'],
+  },
+)
+@pragma('vm:prefer-inline')
+final class CheckoutV3 extends base.Checkout<int> with Logging implements Disposable {}
+''');
+      final v = result.variants.single;
+      expect(v.id, 'v3');
+      expect(v.flag, 'checkout_v3');
+      expect(v.isDefault, isTrue);
+      expect(v.status.name, 'rollout');
+      expect(v.requiresSource, contains("'auth': ['v2', 'v3']"));
+      expect(v.supertypes, unorderedEquals(['Checkout', 'Logging', 'Disposable']));
+    });
+
+    test('feature on an abstract interface class with generics', () {
+      final result = scan('''
+@Feature('cache', description: 'Cache layer')
+abstract interface class Cache<K, V> {}
+''');
+      expect(result.features.single.id, 'cache');
+      expect(result.features.single.typeName, 'Cache');
+    });
+
+    test('several variants in one file keep their own spans', () {
+      const source = '''
+@Variant('v1', isDefault: true)
+class A extends Checkout {}
+
+@Variant('v2', flag: 'f2')
+class B extends Checkout {}
+''';
+      final result = scan(source);
+      expect(result.variants.map((v) => v.className), ['A', 'B']);
+      final b = result.variants.last;
+      expect(source.substring(b.annotationStart, b.annotationEnd),
+          "@Variant('v2', flag: 'f2')");
+    });
+  });
+
   group('check', () {
     test('passes with no changes', () async {
       final (code, out) = await varia(['check']);
@@ -248,6 +324,175 @@ void main() {
       final (code, out) = await varia(['variant', 'nope']);
       expect(code, 64);
       expect(out, contains('Unknown feature "nope"'));
+    });
+  });
+
+  group('manifest (constant ids)', () {
+    const ids = '''
+const kV5 = 'v5';
+
+abstract final class Flags {
+  static const v5 = 'checkout_v5';
+}
+''';
+    const v5 = '''
+import 'package:varia/varia.dart';
+
+import '../checkout.dart';
+import '../ids.dart';
+
+@Variant(kV5, flag: Flags.v5, status: VariantStatus.live)
+class CheckoutV5 extends CheckoutEntry {
+  @override
+  String title() => 'v5';
+}
+''';
+
+    /// What varia_generator would write for the current sources.
+    void writeManifest() {
+      final digest = sourcesDigest(VariaProject.load(repo.path).sources());
+      Map<String, Object?> variant(String id, String cls, String path,
+              {String? flag, String status = 'dev', bool isDefault = false}) =>
+          {
+            'id': id, 'class': cls, 'path': path, 'flag': flag,
+            'minAppVersion': null, 'maxAppVersion': null,
+            'isDefault': isDefault, 'status': status, 'requires': <String, Object?>{},
+          };
+      write('lib/varia.manifest.json', jsonEncode({
+        'generator': 'varia_generator',
+        'version': 1,
+        'digest': digest,
+        'features': [
+          {
+            'id': 'checkout',
+            'type': 'CheckoutEntry',
+            'path': 'lib/features/checkout/checkout.dart',
+            'description': 'Checkout flow',
+            'variants': [
+              variant('v1', 'CheckoutV1', 'lib/features/checkout/v1/checkout_v1.dart',
+                  status: 'live', isDefault: true),
+              variant('v2', 'CheckoutV2', 'lib/features/checkout/v2/checkout_v2.dart',
+                  flag: 'checkout_v2'),
+              variant('v5', 'CheckoutV5', 'lib/features/checkout/v5/checkout_v5.dart',
+                  flag: 'checkout_v5', status: 'live'),
+            ],
+          },
+        ],
+      }));
+    }
+
+    setUp(() {
+      write('lib/features/checkout/ids.dart', ids);
+      write('lib/features/checkout/v5/checkout_v5.dart', v5);
+    });
+
+    test('without a manifest the constant id is reported, not guessed', () async {
+      final (code, out) = await varia(['status']);
+      expect(code, 1);
+      expect(out, contains('CheckoutV5 uses "kV5" as its id; run dart run '
+          'build_runner build'));
+      expect(VariaProject.load(repo.path).scan().variantsOf('checkout').map((v) => v.id),
+          ['v1', 'v2']);
+    });
+
+    test('a fresh manifest resolves ids and flags written with constants',
+        () async {
+      writeManifest();
+      final scan = VariaProject.load(repo.path).scan();
+      expect(scan.warnings, isEmpty);
+      final resolved = scan.variantsOf('checkout').last;
+      expect(resolved.id, 'v5');
+      expect(resolved.flag, 'checkout_v5');
+      expect(resolved.idIsLiteral, isFalse);
+      final (_, out) = await varia(['status', '--json']);
+      expect((jsonDecode(out) as Map)['manifest'], 'fresh');
+    });
+
+    test('a stale manifest is ignored with a warning', () async {
+      writeManifest();
+      write('lib/features/checkout/v5/checkout_v5.dart',
+          v5.replaceFirst("'v5';", "'v5!';"));
+      final (code, out) = await varia(['status']);
+      expect(code, 1);
+      expect(out, contains('lib/varia.manifest.json is out of date'));
+      final (_, json) = await varia(['status', '--json']);
+      expect((jsonDecode(json) as Map)['manifest'], 'stale');
+    });
+
+    test('check protects a shipped variant whose id is a constant', () async {
+      writeManifest();
+      await git(['add', '.']);
+      await git(['commit', '-qm', 'v5 with constants']);
+      write('lib/features/checkout/v5/checkout_v5.dart',
+          v5.replaceFirst("'v5';", "'v5 edited';"));
+      final (code, out) = await varia(['check']);
+      expect(code, 1);
+      expect(out, contains('✗ checkout@v5: edited in place (live)'));
+    });
+
+    test('rename refuses ids that come from expressions', () async {
+      writeManifest();
+      final (code, out) = await varia(['rename', 'checkout', 'v5', 'v6']);
+      expect(code, 64);
+      expect(out, contains('takes its id from an expression'));
+    });
+  });
+
+  group('protected_paths', () {
+    setUp(() async {
+      write('varia.yaml',
+          'protected_environments: [prd]\nprotected_paths: [lib/core/**]\n');
+      write('lib/core/api.dart', 'String endpoint() => "/v1";\n');
+      write('lib/other/util.dart', 'int one() => 1;\n');
+      await git(['add', '.']);
+      await git(['commit', '-qm', 'shared code']);
+    });
+
+    test('editing shared code fails', () async {
+      write('lib/core/api.dart', 'String endpoint() => "/v2";\n');
+      final (code, out) = await varia(['check']);
+      expect(code, 1);
+      expect(out, contains('✗ lib/core/api.dart: protected path edited '
+          '(protected_paths: lib/core/**)'));
+      expect(out, contains('--allow path:lib/core/api.dart'));
+    });
+
+    test('deleting shared code fails, adding new files is fine', () async {
+      File(p.join(repo.path, 'lib/core/api.dart')).deleteSync();
+      var (code, out) = await varia(['check']);
+      expect(code, 1);
+      expect(out, contains('protected path removed'));
+
+      await git(['checkout', '--', '.']);
+      write('lib/core/api_v2.dart', 'String endpointV2() => "/v2";\n');
+      (code, out) = await varia(['check']);
+      expect(code, 0, reason: out);
+      expect(out, contains('1 protected path patterns'));
+    });
+
+    test('files outside the patterns are not checked', () async {
+      write('lib/other/util.dart', 'int one() => 2;\n');
+      final (code, out) = await varia(['check']);
+      expect(code, 0, reason: out);
+    });
+
+    test('--allow path: accepts a file or a glob', () async {
+      write('lib/core/api.dart', 'String endpoint() => "/v2";\n');
+      var (code, out) =
+          await varia(['check', '--allow', 'path:lib/core/api.dart']);
+      expect(code, 0, reason: out);
+      expect(out, contains('allowed edit to protected path lib/core/api.dart'));
+      (code, out) = await varia(['check', '--allow', 'path:lib/core/**']);
+      expect(code, 0, reason: out);
+    });
+
+    test('variant and path violations are reported together', () async {
+      write('lib/core/api.dart', 'String endpoint() => "/v2";\n');
+      write('lib/features/checkout/v1/checkout_v1.dart', v1(title: 'Edited'));
+      final (code, out) = await varia(['check']);
+      expect(code, 1);
+      expect(out, contains('✗ checkout@v1: edited in place (live)'));
+      expect(out, contains('✗ lib/core/api.dart: protected path edited'));
     });
   });
 

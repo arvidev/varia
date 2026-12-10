@@ -51,6 +51,10 @@ class RenameCommand extends VariaCommand {
     if (variants.any((v) => v.id == newId)) {
       usageException('"$featureId@$newId" already exists.');
     }
+    if (!variant.idIsLiteral) {
+      usageException('$featureId@$oldId takes its id from an expression in '
+          '${variant.path}; rename it there (and the folder) by hand.');
+    }
     if (variant.status.isShipped) {
       usageException('$featureId@$oldId is already shipped '
           '(${variant.status.name}): users depend on its id and flag. '

@@ -1,3 +1,7 @@
+## 0.0.3
+
+- Marketplace metadata: icon, banner, links.
+
 ## 0.0.1
 
 - Features panel: every feature and variant with status, flag, app-version range and environment pins.

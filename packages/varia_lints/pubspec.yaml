@@ -1,7 +1,7 @@
 name: varia_lints
 description: >-
   Analyzer plugin for Varia: editor warnings when code creates or imports variants directly or reads flags straight from a flag SDK.
-version: 0.0.2
+version: 0.0.3
 repository: https://github.com/arvidev/varia/tree/main/packages/varia_lints
 issue_tracker: https://github.com/arvidev/varia/issues
 topics:
@@ -18,6 +18,7 @@ environment:
 dependencies:
   analysis_server_plugin: ^0.3.26
   analyzer: ^14.7.0
+  analyzer_plugin: ^0.14.20
   path: ^1.9.0
 
 dev_dependencies:

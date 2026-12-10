@@ -32,8 +32,8 @@ extension runs `dart run varia_cli:varia` from the folder that holds
 ```bash
 npm install
 npm test           # unit tests
-npm run package    # builds varia-vscode-<version>.vsix
-code --install-extension varia-vscode-0.0.1.vsix
+npm run package    # builds varia-<version>.vsix
+code --install-extension varia-0.0.3.vsix
 ```
 
 Press F5 with this folder open to launch an Extension Development Host.

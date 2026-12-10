@@ -261,6 +261,69 @@ features:
     });
   });
 
+  group('observers (exposure)', () {
+    test('reports once per feature and variant, again when it switches', () {
+      final events = <Exposure>[];
+      final flags = MapFlagProvider();
+      final varia = Varia(
+        features: [checkout()],
+        flags: flags,
+        appVersion: '4.2.0',
+        environment: VariaEnvironment.parse('name: prd'),
+        observers: [ExposureCallback(events.add)],
+      );
+      varia.get<Checkout>();
+      varia.get<Checkout>(); // rebuild: no new event
+      varia.create<Checkout>();
+      expect(events.map((e) => e.variantId), ['v1']);
+      expect(events.single.toMap(), {
+        'feature': 'checkout',
+        'variant': 'v1',
+        'reason': 'fallback',
+        'environment': 'prd',
+        'app_version': '4.2.0',
+      });
+
+      flags.set('checkout_v2', true);
+      varia.get<Checkout>();
+      expect(events.map((e) => e.variantId), ['v1', 'v2']);
+      expect(events.last.flag, 'checkout_v2');
+      expect(events.last.reason, ResolutionReason.flag);
+    });
+
+    test('reports off, and resolve() alone is not an exposure', () {
+      final events = <Exposure>[];
+      final varia = Varia(
+        features: [checkout()],
+        environment: VariaEnvironment.parse('name: x\nfeatures: {checkout: off}'),
+        observers: [ExposureCallback(events.add)],
+      );
+      varia.resolve('checkout');
+      varia.resolutionOf<Checkout>();
+      expect(events, isEmpty);
+      expect(varia.maybeGet<Checkout>(), isNull);
+      expect(events.single.isOff, isTrue);
+      expect(events.single.toMap()['variant'], 'off');
+    });
+
+    test('a failing observer does not break the feature or the others', () {
+      final events = <Exposure>[];
+      final errors = <Object>[];
+      runZonedGuarded(() {
+        final varia = Varia(
+          features: [checkout()],
+          observers: [
+            ExposureCallback((_) => throw StateError('analytics down')),
+            ExposureCallback(events.add),
+          ],
+        );
+        expect(varia.get<Checkout>().name, 'v1');
+      }, (error, _) => errors.add(error));
+      expect(events, hasLength(1));
+      expect(errors.single, isA<StateError>());
+    });
+  });
+
   group('PersistentOverrideStore', () {
     test('saves on change and restores', () {
       String? saved;

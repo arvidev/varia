@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:build/build.dart';
+import 'package:convert/convert.dart' show AccumulatorSink;
+import 'package:crypto/crypto.dart';
 import 'package:glob/glob.dart';
 import 'package:source_gen/source_gen.dart';
 import 'package:varia/varia.dart' show Feature, Variant, VariantStatus;
@@ -8,12 +12,16 @@ import 'package:varia/varia.dart' show Feature, Variant, VariantStatus;
 const _featureChecker = TypeChecker.typeNamed(Feature, inPackage: 'varia');
 const _variantChecker = TypeChecker.typeNamed(Variant, inPackage: 'varia');
 
-/// Scans every library under `lib/` for `@Variant` classes and writes a
-/// single registry, `lib/varia.g.dart`, exposing `variaFeatures`.
+/// Scans every library under `lib/` for `@Variant` classes and writes:
+///
+/// - `lib/varia.g.dart`: `variaFeatures`, the registry the app uses;
+/// - `lib/varia.manifest.json`: the same features with every annotation value
+///   already resolved (constants included) and a digest of the sources, read
+///   by `varia_cli` and the editor tooling.
 class VariaRegistryBuilder implements Builder {
   @override
   Map<String, List<String>> get buildExtensions => const {
-        r'$lib$': ['varia.g.dart'],
+        r'$lib$': ['varia.g.dart', 'varia.manifest.json'],
       };
 
   @override
@@ -22,8 +30,10 @@ class VariaRegistryBuilder implements Builder {
     final assets = await buildStep.findAssets(Glob('lib/**.dart')).toList()
       ..sort((a, b) => a.path.compareTo(b.path));
 
+    final sources = <String, String>{};
     for (final asset in assets) {
       if (asset.path.endsWith('.g.dart')) continue;
+      sources[asset.path] = await buildStep.readAsString(asset);
       if (!await buildStep.resolver.isLibrary(asset)) continue;
       final library = await buildStep.resolver.libraryFor(asset);
       for (final cls in LibraryReader(library).classes) {
@@ -42,10 +52,52 @@ class VariaRegistryBuilder implements Builder {
       _validate(feature);
     }
 
+    final sorted = features.values.toList()..sort((a, b) => a.id.compareTo(b.id));
+    final package = buildStep.inputId.package;
     await buildStep.writeAsString(
-      AssetId(buildStep.inputId.package, 'lib/varia.g.dart'),
-      _render(features.values.toList()..sort((a, b) => a.id.compareTo(b.id))),
+        AssetId(package, 'lib/varia.g.dart'), _render(sorted));
+    await buildStep.writeAsString(
+      AssetId(package, 'lib/varia.manifest.json'),
+      _manifest(sorted, package, sources),
     );
+  }
+
+  /// JSON read by varia_cli. `digest` lets the CLI tell whether the sources
+  /// changed since it was generated (see [sourcesDigest]).
+  String _manifest(
+      List<_FeatureInfo> features, String package, Map<String, String> sources) {
+    String? path(Uri uri) => uri.scheme == 'package' &&
+            uri.pathSegments.first == package
+        ? 'lib/${uri.pathSegments.skip(1).join('/')}'
+        : null;
+    return '${const JsonEncoder.withIndent('  ').convert({
+          'generator': 'varia_generator',
+          'version': 1,
+          'digest': sourcesDigest(sources),
+          'features': [
+            for (final f in features)
+              {
+                'id': f.id,
+                'type': f.typeName,
+                'path': path(f.libraryUri),
+                'description': f.description,
+                'variants': [
+                  for (final v in f.variants)
+                    {
+                      'id': v.id,
+                      'class': v.className,
+                      'path': path(v.libraryUri),
+                      'flag': v.flag,
+                      'minAppVersion': v.minAppVersion,
+                      'maxAppVersion': v.maxAppVersion,
+                      'isDefault': v.isDefault,
+                      'status': v.status.name,
+                      'requires': v.requires,
+                    },
+                ],
+              },
+          ],
+        })}\n';
   }
 
   _FeatureInfo _featureOf(ClassElement cls, Map<String, _FeatureInfo> features) {
@@ -257,4 +309,25 @@ class _VariantInfo {
   final VariantStatus status;
   final Map<String, List<String>> requires;
   final String? description;
+}
+
+/// SHA-256 over every `lib/**.dart` file except generated `*.g.dart`, in path
+/// order: `path NUL content NUL` for each. `varia_cli` computes the same value
+/// to detect a manifest that is out of date.
+String sourcesDigest(Map<String, String> sources) {
+  final paths = sources.keys
+      .where((p) => p.startsWith('lib/') && p.endsWith('.dart') && !p.endsWith('.g.dart'))
+      .toList()
+    ..sort();
+  final sink = AccumulatorSink<Digest>();
+  final input = sha256.startChunkedConversion(sink);
+  for (final path in paths) {
+    input
+      ..add(utf8.encode(path))
+      ..add(const [0])
+      ..add(utf8.encode(sources[path]!))
+      ..add(const [0]);
+  }
+  input.close();
+  return sink.events.single.toString();
 }
