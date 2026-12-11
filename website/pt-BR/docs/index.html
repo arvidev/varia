@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Introdução · Varia</title>
+<meta name="description" content="Mude adicionando, não substituindo.">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="introdução">Introdução</h1>
+<p><strong>Mude adicionando, não substituindo.</strong></p>
+<p>No Varia, código que já foi para produção <strong>não é editado</strong>. Quando algo
+precisa mudar, você cria uma <strong>versão nova ao lado</strong> (<code>v1</code>, <code>v2</code>, <code>v3</code>…) e
+escolhe qual roda em cada ambiente, por flag remota, por versão do app ou pelo
+painel de debug dentro do app. Se a versão nova der problema, você desliga a
+flag e todo mundo volta para a anterior, sem publicar nada na loja.</p>
+<p>
+<img src="/assets/images/app-home.png" width="230" alt="App com o puxador do painel na borda direita">
+<img src="/assets/images/debug-panel.png" width="230" alt="Painel com features e flags">
+<img src="/assets/images/debug-panel-override.png" width="230" alt="Checkout forçado na v1 e Pix desligado com o motivo">
+</p>
+<h2 id="os-4-conceitos">Os 4 conceitos</h2>
+<table>
+<thead>
+<tr>
+<th>Conceito</th>
+<th>O que é</th>
+<th>No código</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Feature</strong></td>
+<td>Algo que você quer poder trocar ou desligar: uma tela, um pedaço de tela, um controller, uma regra de negócio. É definida por um <strong>contrato</strong> (uma classe abstrata).</td>
+<td><code>@Feature('checkout')</code></td>
+</tr>
+<tr>
+<td><strong>Variante</strong></td>
+<td>Uma versão da feature (<code>v1</code>, <code>v2</code>…). Cada uma é uma classe que estende o contrato e fica na própria pasta.</td>
+<td><code>@Variant('v2')</code></td>
+</tr>
+<tr>
+<td><strong>Ambiente</strong></td>
+<td>Um arquivo YAML por ambiente (dev, stg, prd) dizendo qual versão de cada feature usar.</td>
+<td><code>varia/environments/prd.yaml</code></td>
+</tr>
+<tr>
+<td><strong>Flag</strong></td>
+<td>Um liga/desliga (local ou remoto, como Firebase ou Unleash) que ativa uma versão.</td>
+<td><code>flag: 'checkout_v2'</code></td>
+</tr>
+</tbody>
+</table>
+<p>O resto do app só conhece o contrato. Ele pede &quot;a feature checkout&quot; e o Varia
+entrega a versão certa.</p>
+<hr />
+<h2 id="por-que-isso-existe">Por que isso existe</h2>
+<p>Trunk-based com feature flags resolve a maior parte da dor de manter vários
+ambientes, mas na prática os times continuam <strong>sobrescrevendo o código
+antigo</strong>, porque é o caminho mais fácil, e aí nada pode ser desligado. No
+mobile é pior: o binário fica meses no celular do usuário, não existe rollback
+e a loja leva dias para aprovar. O Varia torna o jeito certo o mais fácil e faz
+o jeito errado falhar no CI.</p>
+<h2 id="passo-a-passo">Passo a passo</h2>
+<p>O exemplo abaixo cria uma feature simples, a mensagem de boas-vindas
+(<code>welcome</code>), e a leva da v1 até a v2 em produção. Cada passo foi testado num
+app Flutter novo.</p>
+<ol><li><a href="/pt-BR/docs/step-by-step/install/">Instalar</a></li><li><a href="/pt-BR/docs/step-by-step/environments/">Configurar os ambientes</a></li><li><a href="/pt-BR/docs/step-by-step/first-feature/">Criar a primeira feature</a></li><li><a href="/pt-BR/docs/step-by-step/generate/">Gerar o registro</a></li><li><a href="/pt-BR/docs/step-by-step/use/">Usar no app</a></li><li><a href="/pt-BR/docs/step-by-step/ship/">Publicar a v1</a></li><li><a href="/pt-BR/docs/step-by-step/create-v2/">Mudar algo: criar a v2</a></li><li><a href="/pt-BR/docs/step-by-step/try-v2/">Testar a v2</a></li><li><a href="/pt-BR/docs/step-by-step/ci/">Proteger no CI</a></li><li><a href="/pt-BR/docs/step-by-step/release/">Liberar em produção</a></li><li><a href="/pt-BR/docs/step-by-step/delete/">Apagar a versão antiga</a></li></ol>
+</article>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11. Delete the old version · Varia</title>
+<meta name="description" content="Ask Varia what can go:">
+<link rel="canonical" href="https://varia.arvidev.com/docs/step-by-step/delete/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/step-by-step/delete/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/delete/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="11-delete-the-old-version">11. Delete the old version</h1>
+<p>Ask Varia what can go:</p>
+<pre><code class="language-bash">dart run varia_cli:varia cleanup
+</code></pre>
+<pre><code>deprecate welcome@v1  prd pins a newer variant; set status: VariantStatus.deprecated
+</code></pre>
+<p>Mark v1 <code>deprecated</code>. <code>cleanup</code> now says:</p>
+<pre><code>delete    welcome@v1  remove lib/features/welcome/v1
+</code></pre>
+<p>Delete <code>lib/features/welcome/v1</code> and run <code>dart run build_runner build</code>.
+<code>check</code> accepts the removal because v1 is <code>deprecated</code>, no environment pins it
+and no file imports it.</p>
+<p>Full lifecycle: <strong><code>dev → rollout → live → deprecated → deleted</code></strong>.</p>
+<hr />
+</article>
+</main>
+</div>
+</body>
+</html>

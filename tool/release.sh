@@ -36,9 +36,10 @@ git fetch -q origin main
 
 step "Package READMEs, analysis and tests"
 dart run tool/sync_readmes.dart
+dart run tool/build_site.dart
 flutter pub get >/dev/null
 (cd packages/varia_lints && dart pub get >/dev/null)
-dart analyze --fatal-infos packages/varia packages/varia_generator packages/varia_cli
+dart analyze --fatal-infos packages/varia packages/varia_generator packages/varia_cli tool
 (cd packages/varia_flutter && flutter analyze --fatal-infos)
 (cd packages/varia && dart test)
 (cd packages/varia_cli && dart test)

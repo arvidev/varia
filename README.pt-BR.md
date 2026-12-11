@@ -648,12 +648,9 @@ Varia(
 
 ### Extensão do VS Code: features e o app rodando
 
-```bash
-cd vscode && npm install && npm run package
-code --install-extension varia-0.0.3.vsix
-```
-
-Aparece um painel **Varia** na barra lateral com duas partes:
+Instale a **varia** (`arvidev.varia`) pelo
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=arvidev.varia)
+ou pela aba de extensões do VS Code (busque "varia"). Aparece um painel **Varia** na barra lateral com duas partes:
 
 - **Features**: todas as features e versões do código, com status, flag e o
   que cada ambiente usa. Botão direito numa pasta de feature ou de versão →
@@ -673,7 +670,7 @@ Acrescente ao `analysis_options.yaml` **da raiz** do app:
 
 ```yaml
 plugins:
-  varia_lints: ^0.0.3
+  varia_lints: ^0.0.4
 ```
 
 Reinicie o analisador (no VS Code: **Dart: Restart Analysis Server**). Os
@@ -691,7 +688,7 @@ Para ligar a opcional:
 ```yaml
 plugins:
   varia_lints:
-    version: ^0.0.3
+    version: ^0.0.4
     diagnostics:
       varia_prefer_extends: true
 ```
@@ -735,6 +732,26 @@ imports que apontavam para ela e os arquivos de ambiente. As duas versões são
 irmãs: a v4 não fica "em cima" da v3. Só funciona em versões `dev`, porque
 versão publicada já tem usuários dependendo do id e da flag.
 
+### Agentes de IA (MCP)
+
+`varia mcp` é um servidor MCP: dá a um agente de IA (Claude Code, Cursor,
+Copilot, Codex...) as ferramentas do Varia. O agente vê quais versões já foram
+publicadas, cria a próxima em vez de editá-las (`varia_variant`,
+`varia_fork`), roda a mesma verificação do CI (`varia_check`), busca neste
+guia e troca versões e flags no app rodando. Instale o comando e registre no
+agente:
+
+```bash
+dart pub global activate varia_cli
+```
+
+```json
+{"mcpServers": {"varia": {"command": "varia", "args": ["mcp", "--project", "/caminho/do/app"]}}}
+```
+
+`varia init --skills` também escreve uma skill que ensina agentes a mudar o
+código adicionando. Todas as ferramentas: [referência do servidor MCP](docs/mcp.pt-BR.md).
+
 ### App de exemplo
 
 O [example](example) tem um checkout com v1/v2/v3, um Pix que exige checkout
@@ -749,6 +766,9 @@ get_it. Rode com `flutter run` dentro de `example/`.
 - **[Anotações e API](docs/referencia.pt-BR.md)**: todos os parâmetros de
   `@Feature`, `@Variant`, `Varia`, do arquivo de ambiente, dos widgets e dos
   provedores de flag.
+- **[Servidor MCP](docs/mcp.pt-BR.md)**: as ferramentas do `varia mcp` para
+  agentes de IA.
+- Online, em páginas separadas: **[varia.arvidev.com/pt-BR](https://varia.arvidev.com/pt-BR/)**.
 
 ### Pacotes
 
@@ -757,16 +777,18 @@ get_it. Rode com `flutter run` dentro de `example/`.
 | `varia` | Núcleo em Dart puro: anotações e decisão de qual versão roda. Já vem dentro do `varia_flutter`. |
 | `varia_flutter` | `VariaScope`, `context.feature<T>()`, `FeatureBuilder`, painel de debug. |
 | `varia_generator` | Gera `lib/varia.g.dart` a partir das anotações. |
-| `varia_cli` | Comando `varia`: `init`, `status`, `variant`, `fork`, `rename`, `check`, `cleanup`, `report`. |
+| `varia_cli` | Comando `varia`: `init`, `status`, `variant`, `fork`, `rename`, `check`, `cleanup`, `report`, `mcp`. |
 | `varia_lints` | Plugin do analyzer: avisos no editor. |
-| `vscode/` | Extensão do VS Code: features, criação de versões e o app rodando. |
+| `vscode/` | Extensão do VS Code (`arvidev.varia`): features, criação de versões e o app rodando. |
 
 ### Manutenção deste repositório
 
 É um workspace do pub: `flutter pub get` na raiz resolve todos os pacotes. A
-página de cada pacote no pub.dev é gerada a partir do README em inglês e de
-`docs/` por `dart run tool/sync_readmes.dart`, então edite sempre a fonte. Uma
-versão nova sai com `tool/release.sh 0.0.3`, depois de ajustar a versão nos
+página de cada pacote no pub.dev e a documentação que o `varia mcp` serve são
+geradas a partir do README em inglês, de `docs/` e de `skills/` por `dart run
+tool/sync_readmes.dart`; o site (`website/`) por `dart run
+tool/build_site.dart`. Edite sempre a fonte. Uma
+versão nova sai com `tool/release.sh 0.0.4`, depois de ajustar a versão nos
 `pubspec.yaml` e nos `CHANGELOG.md` dos pacotes.
 
 ### Por que isso existe
@@ -780,7 +802,7 @@ o jeito errado falhar no CI.
 
 ## Roadmap
 
-- Publicar no pub.dev e no Marketplace do VS Code.
+- A extensão do VS Code no Open VSX (Cursor, Windsurf, VSCodium).
 
 ## Licença
 

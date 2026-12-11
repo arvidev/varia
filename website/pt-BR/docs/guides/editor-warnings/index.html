@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avisos no editor (plugin do analyzer) · Varia</title>
+<meta name="description" content="Acrescente ao analysis_options.yaml da raiz do app:">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/guides/editor-warnings/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/guides/editor-warnings/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/guides/editor-warnings/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="avisos-no-editor-plugin-do-analyzer">Avisos no editor (plugin do analyzer)</h1>
+<p>Acrescente ao <code>analysis_options.yaml</code> <strong>da raiz</strong> do app:</p>
+<pre><code class="language-yaml">plugins:
+  varia_lints: ^0.0.4
+</code></pre>
+<p>Reinicie o analisador (no VS Code: <strong>Dart: Restart Analysis Server</strong>). Os
+avisos aparecem no editor e no <code>flutter analyze</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Regra</th>
+<th>Avisa quando</th>
+<th>Padrão</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>varia_direct_variant_use</code></td>
+<td>Alguém cria uma versão direto (<code>CheckoutV1()</code>) em vez de pedir ao Varia. Aí ela não pode mais ser trocada por flag, ambiente ou painel.</td>
+<td>ligada</td>
+</tr>
+<tr>
+<td><code>varia_variant_import</code></td>
+<td>Um arquivo de fora da feature importa uma versão. O resto do app deve importar só o contrato.</td>
+<td>ligada</td>
+</tr>
+<tr>
+<td><code>varia_raw_flag_read</code></td>
+<td>Uma flag é lida direto do SDK (Firebase, Unleash, Flagsmith, GrowthBook, LaunchDarkly…) fora do <code>FlagAdapter</code>.</td>
+<td>ligada</td>
+</tr>
+<tr>
+<td><code>varia_prefer_extends</code></td>
+<td>Uma versão usa <code>implements</code> no contrato em vez de <code>extends</code>.</td>
+<td>opcional</td>
+</tr>
+</tbody>
+</table>
+<p>Para ligar a opcional:</p>
+<pre><code class="language-yaml">plugins:
+  varia_lints:
+    version: ^0.0.4
+    diagnostics:
+      varia_prefer_extends: true
+</code></pre>
+<p><strong>Correções rápidas</strong> (lâmpada no editor, <code>Ctrl+.</code> / <code>Cmd+.</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Aviso</th>
+<th>Correção</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>varia_direct_variant_use</code></td>
+<td>Troca <code>CheckoutV1()</code> por <code>context.feature&lt;CheckoutEntry&gt;()</code> (quando há um <code>BuildContext</code> à mão, ou dentro de um <code>State</code>) ou <code>varia.get&lt;CheckoutEntry&gt;()</code> (quando há um <code>Varia</code> no escopo), acrescentando os imports.</td>
+</tr>
+<tr>
+<td><code>varia_prefer_extends</code></td>
+<td>Troca <code>implements CheckoutEntry</code> por <code>extends CheckoutEntry</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Código gerado (<code>*.g.dart</code>) e testes não são apontados. Editar uma versão já
+publicada continua sendo papel do <code>varia check</code> (passo 9), porque depende do
+histórico do git.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

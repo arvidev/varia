@@ -7,7 +7,7 @@ Analyzer plugin for **Varia**: warnings in the editor and in `flutter analyze` w
 ```yaml
 # analysis_options.yaml (root of the app)
 plugins:
-  varia_lints: ^0.0.3
+  varia_lints: ^0.0.4
 ```
 
 This page has the **complete Varia guide**, followed by the reference for
@@ -649,12 +649,9 @@ Varia(
 
 #### VS Code extension: features and the running app
 
-```bash
-cd vscode && npm install && npm run package
-code --install-extension varia-0.0.3.vsix
-```
-
-A **Varia** panel shows up in the sidebar with two parts:
+Install **varia** (`arvidev.varia`) from the
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=arvidev.varia),
+or from the Extensions view of VS Code (search "varia"). A **Varia** panel shows up in the sidebar with two parts:
 
 - **Features**: every feature and version in the code, with status, flag and
   what each environment uses. Right-click a feature or version folder →
@@ -674,7 +671,7 @@ Add to the app's **root** `analysis_options.yaml`:
 
 ```yaml
 plugins:
-  varia_lints: ^0.0.3
+  varia_lints: ^0.0.4
 ```
 
 Restart the analyzer (VS Code: **Dart: Restart Analysis Server**). Warnings
@@ -692,7 +689,7 @@ To turn on the opt-in one:
 ```yaml
 plugins:
   varia_lints:
-    version: ^0.0.3
+    version: ^0.0.4
     diagnostics:
       varia_prefer_extends: true
 ```
@@ -735,6 +732,26 @@ environment files, in one go. The two versions are siblings: v4 is not "on top
 of" v3. Only `dev` versions can be renamed, since shipped ones have users
 depending on their id and flag.
 
+#### AI agents (MCP)
+
+`varia mcp` is an MCP server: it gives an AI agent (Claude Code, Cursor,
+Copilot, Codex...) the tools of Varia. The agent sees which versions are
+shipped, creates the next one instead of editing them (`varia_variant`,
+`varia_fork`), runs the same check as CI (`varia_check`), searches this guide,
+and switches versions and flags in the running app. Install the command and
+register it in the agent:
+
+```bash
+dart pub global activate varia_cli
+```
+
+```json
+{"mcpServers": {"varia": {"command": "varia", "args": ["mcp", "--project", "/path/to/app"]}}}
+```
+
+`varia init --skills` also writes a skill that teaches agents to change code
+by addition. Every tool: [MCP server reference](https://github.com/arvidev/varia/blob/main/docs/mcp.md).
+
 #### Example app
 
 [example](https://github.com/arvidev/varia/tree/main/example) has a checkout with v1/v2/v3, a Pix feature that requires
@@ -750,6 +767,8 @@ dependency. Run `flutter run` inside `example/`.
 - **[Annotations and API](https://github.com/arvidev/varia/blob/main/docs/reference.md)**: every parameter of
   `@Feature`, `@Variant`, `Varia`, the environment file, the widgets and flag
   adapters.
+- **[MCP server](https://github.com/arvidev/varia/blob/main/docs/mcp.md)**: the tools of `varia mcp` for AI agents.
+- Online, with search-friendly pages: **[varia.arvidev.com](https://varia.arvidev.com)**.
 
 #### Packages
 
@@ -758,16 +777,18 @@ dependency. Run `flutter run` inside `example/`.
 | `varia` | Pure Dart core: annotations and the decision of which version runs. Included by `varia_flutter`. |
 | `varia_flutter` | `VariaScope`, `context.feature<T>()`, `FeatureBuilder`, debug panel. |
 | `varia_generator` | Generates `lib/varia.g.dart` from the annotations. |
-| `varia_cli` | The `varia` command: `init`, `status`, `variant`, `fork`, `rename`, `check`, `cleanup`, `report`. |
+| `varia_cli` | The `varia` command: `init`, `status`, `variant`, `fork`, `rename`, `check`, `cleanup`, `report`, `mcp`. |
 | `varia_lints` | Analyzer plugin: editor warnings. |
-| `vscode/` | VS Code extension: features, creating versions and the running app. |
+| `vscode/` | VS Code extension (`arvidev.varia`): features, creating versions and the running app. |
 
 #### Maintaining this repository
 
 This is a Dart pub workspace: `flutter pub get` at the root resolves every
-package. The pub.dev page of each package is generated from this README and
-`docs/` by `dart run tool/sync_readmes.dart`, so always edit the source. A new
-version ships with `tool/release.sh 0.0.3`, after setting the version in the
+package. The pub.dev page of each package and the docs `varia mcp` serves are
+generated from this README, `docs/` and `skills/` by `dart run
+tool/sync_readmes.dart`; the site (`website/`) by `dart run
+tool/build_site.dart`. Always edit the source. A new
+version ships with `tool/release.sh 0.0.4`, after setting the version in the
 packages' `pubspec.yaml` and `CHANGELOG.md`.
 
 #### Why this exists
@@ -781,7 +802,7 @@ CI.
 
 ### Roadmap
 
-- Publish to pub.dev and the VS Code Marketplace.
+- The VS Code extension on Open VSX (Cursor, Windsurf, VSCodium).
 
 ### License
 
@@ -793,6 +814,8 @@ MIT
 
 ## Analyzer plugin reference (varia_lints)
 
+> 🇧🇷 [Versão em português](https://github.com/arvidev/varia/blob/main/docs/lints.pt-BR.md)
+
 Analyzer plugin for [Varia](https://github.com/arvidev/varia#readme):
 warnings in the editor and in `flutter analyze` when code bypasses feature
 variants.
@@ -801,7 +824,7 @@ variants.
 # analysis_options.yaml at the root of your app
 plugins:
   varia_lints:
-    version: ^0.0.3
+    version: ^0.0.4
     diagnostics:
       varia_prefer_extends: true   # optional
 ```
@@ -828,7 +851,7 @@ server after changing the `plugins` section.
 ```yaml
 # analysis_options.yaml (root of the app)
 plugins:
-  varia_lints: ^0.0.3
+  varia_lints: ^0.0.4
 ```
 
 ```dart

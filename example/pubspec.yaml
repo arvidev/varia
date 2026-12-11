@@ -13,14 +13,14 @@ dependencies:
     sdk: flutter
   get_it: ^9.3.0
   shared_preferences: ^2.5.6
-  varia: ^0.0.3
-  varia_flutter: ^0.0.3
+  varia: ^0.0.4
+  varia_flutter: ^0.0.4
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   build_runner: any
-  varia_generator: ^0.0.3
+  varia_generator: ^0.0.4
 
 flutter:
   uses-material-design: true

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remote flags (any service) · Varia</title>
+<meta name="description" content="Connect your flag service with FlagAdapter. It works with any service; you only tell it two things:">
+<link rel="canonical" href="https://varia.arvidev.com/docs/guides/remote-flags/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/guides/remote-flags/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/guides/remote-flags/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="remote-flags-any-service">Remote flags (any service)</h1>
+<p>Connect your flag service with <strong><code>FlagAdapter</code></strong>. It works with any service;
+you only tell it two things:</p>
+<ul>
+<li><strong><code>read</code></strong>: how to read a flag. Return <code>null</code> when the service has no value,
+so the environment file decides.</li>
+<li><strong><code>changes</code></strong> (optional): a stream that fires when values change. If the
+service uses callbacks instead, call <code>flags.refresh()</code> from them.</li>
+</ul>
+<p>The flag name in the service is the one in code (<code>welcome_v2</code>). If it differs,
+pass <code>name: (flag) =&gt; 'app_$flag'</code>.</p>
+<p><strong>Firebase Remote Config:</strong></p>
+<pre><code class="language-dart">final rc = FirebaseRemoteConfig.instance;
+await rc.fetchAndActivate();
+
+final flags = FlagAdapter(
+  read: (flag) {
+    final value = rc.getValue(flag);
+    // valueStatic = not set in the console → the environment file decides
+    return value.source == ValueSource.valueStatic ? null : value.asBool();
+  },
+  changes: rc.onConfigUpdated.asyncMap((_) =&gt; rc.activate()),
+);
+</code></pre>
+<p><strong>Unleash:</strong></p>
+<pre><code class="language-dart">final unleash = UnleashClient(url: ..., clientKey: ..., appName: 'my_app');
+
+final flags = FlagAdapter(
+  read: (flag) =&gt; unleash.clientState == ClientState.initializing
+      ? null                      // not loaded yet → environment file
+      : unleash.isEnabled(flag),
+);
+unleash.on('update', (_) =&gt; flags.refresh());
+await unleash.start();
+</code></pre>
+<p><strong>Your own API:</strong></p>
+<pre><code class="language-dart">var remote = &lt;String, bool&gt;{};
+final flags = FlagAdapter(read: (flag) =&gt; remote[flag]);
+
+Future&lt;void&gt; sync() async {
+  remote = await myApi.fetchFlags();
+  flags.refresh();
+}
+</code></pre>
+<p>Then <code>Varia(..., flags: flags)</code>. Remote values win over the environment file,
+and changes reach the app immediately.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

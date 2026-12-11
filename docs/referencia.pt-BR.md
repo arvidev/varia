@@ -1,5 +1,7 @@
 # Referência: anotações, ambientes e API
 
+> 🇺🇸 [English](reference.md)
+
 Todos os parâmetros que você pode usar. Para os comandos do terminal, veja a
 [referência do CLI](cli.pt-BR.md).
 

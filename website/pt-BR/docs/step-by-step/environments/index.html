@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Configurar os ambientes · Varia</title>
+<meta name="description" content="Isso cria:">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/environments/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/environments/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/step-by-step/environments/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="2-configurar-os-ambientes">2. Configurar os ambientes</h1>
+<pre><code class="language-bash">dart run varia_cli:varia init
+</code></pre>
+<p>Isso cria:</p>
+<pre><code>varia.yaml                    configuração do CLI
+varia/environments/dev.yaml   um arquivo por ambiente
+varia/environments/stg.yaml
+varia/environments/prd.yaml
+</code></pre>
+<p>Por enquanto os ambientes ficam vazios. Feature que não aparece no arquivo
+segue as flags (<code>auto</code>).</p>
+</article>
+</main>
+</div>
+</body>
+</html>

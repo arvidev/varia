@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>varia_generator · Varia</title>
+<meta name="description" content="Gerador do build_runner para o Varia. Ele lê todo @Feature e @Variant do seu pacote e escreve lib/varia.g.dart com variaFeatures, a lista que você passa para…">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/tools/generator/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/tools/generator/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/tools/generator/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="varia_generator">varia_generator</h1>
+<p>Gerador do <code>build_runner</code> para o <a href="https://github.com/arvidev/varia#readme">Varia</a>.
+Ele lê todo <code>@Feature</code> e <code>@Variant</code> do seu pacote e escreve
+<code>lib/varia.g.dart</code> com <code>variaFeatures</code>, a lista que você passa para o <code>Varia</code>.</p>
+<pre><code class="language-yaml">dev_dependencies:
+  build_runner: any
+  varia_generator: ^0.0.4
+</code></pre>
+<pre><code class="language-bash">dart run build_runner build
+</code></pre>
+<pre><code class="language-dart">final varia = Varia(features: variaFeatures, locator: GetIt.I.get);
+</code></pre>
+<ul>
+<li>As versões ficam em ordem natural (<code>v2</code> antes de <code>v10</code>); entre as que têm a
+flag ligada, vence a mais nova.</li>
+<li>Parâmetros obrigatórios do construtor vêm do <code>locator</code>
+(<code>(get) =&gt; CheckoutV2(get(), get())</code>), então as versões podem receber
+repositórios e services do get_it, do modular ou de qualquer container.</li>
+<li>Os erros aparecem na hora do build: uma versão que não implementa nenhuma
+feature ou implementa duas, ids repetidos, mais de uma versão padrão.</li>
+</ul>
+<p>Rode de novo sempre que criar, renomear ou apagar uma versão.</p>
+<p>Ele também escreve <strong><code>lib/varia.manifest.json</code></strong>: todas as features e versões
+com os valores das anotações já resolvidos pelo analyzer, então ids, flags e
+versões podem vir de constantes (<code>@Variant(kV2, flag: Flags.v2)</code>), mais um
+resumo (digest) das fontes. O <code>varia_cli</code> e a extensão do VS Code leem esse
+arquivo; quando as fontes mudam e o resumo não bate mais, eles avisam até o
+<code>build_runner</code> rodar de novo. <strong>Commite junto com o <code>lib/varia.g.dart</code>.</strong></p>
+<h2 id="exemplo">Exemplo</h2>
+<pre><code class="language-yaml"># pubspec.yaml
+dependencies:
+  varia_flutter: ^0.0.4
+dev_dependencies:
+  build_runner: any
+  varia_generator: ^0.0.4
+</code></pre>
+<pre><code class="language-dart">// lib/features/welcome/welcome.dart
+@Feature('welcome')
+abstract class Welcome {
+  Widget build(BuildContext context);
+}
+
+// lib/features/welcome/v2/welcome_v2.dart
+@Variant('v2', flag: 'welcome_v2')
+class WelcomeV2 extends Welcome {
+  WelcomeV2(this.api); // vem do locator (get_it, modular...)
+  final GreetingApi api;
+  ...
+}
+</code></pre>
+<pre><code class="language-bash">dart run build_runner build
+</code></pre>
+<p>O <code>lib/varia.g.dart</code> gerado:</p>
+<pre><code class="language-dart">final List&lt;FeatureDefinition&lt;Object&gt;&gt; variaFeatures = [
+  FeatureDefinition&lt;i0.Welcome&gt;(
+    'welcome',
+    variants: [
+      VariantDefinition('v1', (_) =&gt; i1.WelcomeV1(), isDefault: true, status: VariantStatus.live),
+      VariantDefinition('v2', (get) =&gt; i2.WelcomeV2(get()), flag: 'welcome_v2', status: VariantStatus.dev),
+    ],
+  ),
+];
+</code></pre>
+<p>Passe para o Varia: <code>Varia(features: variaFeatures, locator: GetIt.I.get)</code>.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

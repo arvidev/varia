@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VS Code extension · Varia</title>
+<meta name="description" content="varia (arvidev.varia) browses and creates the variants of a Dart or Flutter project that uses Varia, and switches them in the running app. Install it from…">
+<link rel="canonical" href="https://varia.arvidev.com/tools/vscode/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/tools/vscode/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/tools/vscode/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="vs-code-extension">VS Code extension</h1>
+<p><strong>varia</strong> (<code>arvidev.varia</code>) browses and creates the variants of a Dart or
+Flutter project that uses Varia, and switches them in the running app. Install
+it from the
+<a href="https://marketplace.visualstudio.com/items?itemName=arvidev.varia">Visual Studio Marketplace</a>
+or from the Extensions view of VS Code (search &quot;varia&quot;). It turns on in any
+workspace with a <code>varia.yaml</code>.</p>
+<h2 id="the-varia-panel">The Varia panel</h2>
+<p>A <strong>Varia</strong> icon in the activity bar opens two views.</p>
+<p><strong>Features</strong>: every feature, its variants with status, flag, app version range
+and the environments that pin it. Click a variant to open its file.</p>
+<p><strong>Running app</strong>: shows up when a Dart or Flutter app runs in debug from VS
+Code (F5). It lists, live, which variant each feature uses, why, and every
+flag with its value. Click a feature or a flag to override it in the running
+app; the reset icon clears every override. It uses the <code>ext.varia.*</code> service
+extensions <code>varia_flutter</code> registers in debug builds, so there is nothing to
+set up.</p>
+<h2 id="commands">Commands</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Where</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Varia: New Variant…</strong></td>
+<td>Right-click a feature folder, a variant folder (<code>checkout/v1</code>) or one of their files</td>
+<td><code>varia variant</code>: asks for the id and whether to copy only the entry file (recommended) or the whole folder.</td>
+</tr>
+<tr>
+<td><strong>Varia: Fork into Newer Variant</strong></td>
+<td>Right-click a file of an older variant</td>
+<td><code>varia fork</code>: copies it into the newest variant before you change it.</td>
+</tr>
+<tr>
+<td><strong>Check Shipped Variants</strong></td>
+<td>Shield icon of the panel</td>
+<td><code>varia check</code> on your uncommitted changes.</td>
+</tr>
+<tr>
+<td><strong>Cleanup Report</strong></td>
+<td>Trash icon of the panel</td>
+<td><code>varia cleanup</code>: what can be deleted or deprecated.</td>
+</tr>
+<tr>
+<td><strong>Init</strong></td>
+<td>Command palette</td>
+<td><code>varia init</code>: creates <code>varia.yaml</code> and the environments.</td>
+</tr>
+<tr>
+<td><strong>Override Variant / Flag in Running App…</strong>, <strong>Reset Overrides</strong></td>
+<td>Running app view</td>
+<td>The same as the debug panel, from the editor.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="settings">Settings</h2>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>varia.command</code></td>
+<td><code>dart run varia_cli:varia</code></td>
+<td>How the extension runs the CLI, from the folder that holds <code>varia.yaml</code>. Set <code>varia</code> when it is activated globally.</td>
+</tr>
+<tr>
+<td><code>varia.runBuildRunner</code></td>
+<td><code>true</code></td>
+<td>Offer to run <code>build_runner</code> after creating a variant.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="requirements">Requirements</h2>
+<p>A project with <code>varia.yaml</code> and <code>varia_cli</code> in its <code>dev_dependencies</code>; the
+running app needs <code>varia_flutter</code> with a <code>VariaScope</code>.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

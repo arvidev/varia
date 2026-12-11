@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Referência: anotações, ambientes e API · Varia</title>
+<meta name="description" content="Todos os parâmetros que você pode usar. Para os comandos do terminal, veja a referência do CLI.">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/reference/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/reference/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/reference/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="referência-anotações-ambientes-e-api">Referência: anotações, ambientes e API</h1>
+<p>Todos os parâmetros que você pode usar. Para os comandos do terminal, veja a
+<a href="/pt-BR/tools/cli/">referência do CLI</a>.</p>
+<ul>
+<li><a href="/pt-BR/docs/reference/#feature"><code>@Feature</code></a></li>
+<li><a href="/pt-BR/docs/reference/#variant"><code>@Variant</code></a></li>
+<li><a href="/pt-BR/docs/reference/#variantstatus"><code>VariantStatus</code></a></li>
+<li><a href="/pt-BR/docs/reference/#arquivo-de-ambiente">Arquivo de ambiente (<code>varia/environments/*.yaml</code>)</a></li>
+<li><a href="/pt-BR/docs/reference/#varia"><code>Varia</code> (a instância)</a></li>
+<li><a href="/pt-BR/docs/reference/#como-a-vers%C3%A3o-%C3%A9-escolhida">Como a versão é escolhida</a></li>
+<li><a href="/pt-BR/docs/reference/#flutter">Flutter: <code>VariaScope</code>, <code>context</code>, widgets, painel</a></li>
+<li><a href="/pt-BR/docs/reference/#flags-remotas-flagadapter">Flags remotas: <code>FlagAdapter</code></a></li>
+<li><a href="/pt-BR/docs/reference/#overrides">Overrides</a></li>
+</ul>
+<hr />
+<h2 id="feature"><code>@Feature</code></h2>
+<p>Vai na classe abstrata que define o contrato.</p>
+<pre><code class="language-dart">@Feature('checkout', description: 'Fluxo de checkout')
+abstract class CheckoutEntry {
+  Widget buildScreen(BuildContext context, Cart cart);
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Obrigatório</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code> (1º, posicional)</td>
+<td><code>String</code></td>
+<td>sim</td>
+<td>Nome estável da feature. É o que aparece nos ambientes (<code>checkout: v1</code>), no painel e no CLI. Não mude depois de publicado.</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td><code>String?</code></td>
+<td>não</td>
+<td>Texto exibido no painel de debug, no <code>varia status</code> e na extensão.</td>
+</tr>
+</tbody>
+</table>
+<p>Regras: o <code>id</code> é único no app, e cada contrato tem uma <code>@Feature</code> só.</p>
+<p>Use <strong><code>abstract class</code></strong> e faça as versões com <strong><code>extends</code></strong>. Assim o contrato
+pode ganhar métodos com implementação padrão sem editar versões publicadas.
+<code>implements</code> e <code>abstract interface class</code> também funcionam, mas aí qualquer
+método novo no contrato obriga a editar todas as versões. Para mudanças
+incompatíveis, veja
+<a href="/pt-BR/docs/contract/">quando o contrato muda</a>.</p>
+<hr />
+<h2 id="variant"><code>@Variant</code></h2>
+<p>Vai em cada classe que estende o contrato. Cada uma é uma versão da feature.</p>
+<pre><code class="language-dart">@Variant(
+  'v2',
+  flag: 'checkout_v2',
+  minAppVersion: '4.2.0',
+  status: VariantStatus.rollout,
+  requires: {'auth': ['v2', 'v3']},
+  description: 'Checkout em uma página',
+)
+class CheckoutV2 extends CheckoutEntry { ... }
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Padrão</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code> (1º, posicional)</td>
+<td><code>String</code></td>
+<td>-</td>
+<td>Id da versão dentro da feature: <code>v1</code>, <code>v2</code>… Os ids <code>auto</code> e <code>off</code> são reservados. A ordem natural (<code>v2</code> &lt; <code>v10</code>) define qual é a mais nova.</td>
+</tr>
+<tr>
+<td><code>flag</code></td>
+<td><code>String?</code></td>
+<td>sem flag</td>
+<td>Nome da flag que liga esta versão. Se várias versões têm a flag ligada, <strong>vence a mais nova</strong>. Sem flag, a versão só roda como padrão, por pin no ambiente ou por override.</td>
+</tr>
+<tr>
+<td><code>minAppVersion</code></td>
+<td><code>String?</code></td>
+<td>sem limite</td>
+<td>Menor versão do app (inclusive) que pode rodar esta versão. Ex.: <code>'4.2.0'</code>.</td>
+</tr>
+<tr>
+<td><code>maxAppVersion</code></td>
+<td><code>String?</code></td>
+<td>sem limite</td>
+<td>A partir desta versão do app (exclusive) esta versão não roda mais.</td>
+</tr>
+<tr>
+<td><code>isDefault</code></td>
+<td><code>bool</code></td>
+<td><code>false</code></td>
+<td>Versão usada quando nada mais escolhe uma. <strong>No máximo uma por feature.</strong> Se nenhuma versão é padrão, a feature fica <strong>desligada</strong> até uma flag, pin ou override ligá-la.</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td><code>VariantStatus</code></td>
+<td><code>dev</code></td>
+<td>Fase do ciclo de vida (ver abaixo). Qualquer status diferente de <code>dev</code> torna a versão <strong>protegida</strong> pelo <code>varia check</code>.</td>
+</tr>
+<tr>
+<td><code>requires</code></td>
+<td><code>Map&lt;String, List&lt;String&gt;&gt;</code></td>
+<td><code>{}</code></td>
+<td>Outras features que esta versão precisa. <code>{'checkout': ['v2', 'v3']}</code> = só roda se o checkout ativo for v2 ou v3. <code>['*']</code> = aceita qualquer versão ligada. Se o requisito falha, esta versão é pulada.</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td><code>String?</code></td>
+<td>-</td>
+<td>Texto livre.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Construtor:</strong> a classe precisa de um construtor sem nome. Os parâmetros
+obrigatórios dele são preenchidos pelo <code>locator</code> (get_it, modular…). Veja
+<a href="/pt-BR/docs/reference/#varia"><code>Varia</code></a>.</p>
+<hr />
+<h2 id="variantstatus"><code>VariantStatus</code></h2>
+<table>
+<thead>
+<tr>
+<th>Valor</th>
+<th>Significa</th>
+<th>Protegida pelo <code>check</code>?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dev</code></td>
+<td>Em construção, ainda não foi para usuários. Pode editar à vontade.</td>
+<td>não</td>
+</tr>
+<tr>
+<td><code>rollout</code></td>
+<td>Publicada para parte dos usuários (flag ligando aos poucos).</td>
+<td>sim</td>
+</tr>
+<tr>
+<td><code>live</code></td>
+<td>Publicada para todos em algum ambiente.</td>
+<td>sim</td>
+</tr>
+<tr>
+<td><code>deprecated</code></td>
+<td>Substituída por uma mais nova; vai ser apagada.</td>
+<td>sim, mas pode ser apagada quando não está fixada nem importada</td>
+</tr>
+</tbody>
+</table>
+<p>Mudar só o <code>status</code> na anotação é sempre permitido. É assim que a versão
+avança no ciclo: <code>dev → rollout → live → deprecated → apagada</code>.</p>
+<hr />
+<h2 id="arquivo-de-ambiente">Arquivo de ambiente</h2>
+<p><code>varia/environments/&lt;nome&gt;.yaml</code>, um por ambiente (dev, stg, prd…).</p>
+<pre><code class="language-yaml">name: prd
+
+features:
+  checkout: v1        # fixa a v1
+  pix: auto           # as flags decidem
+  promo_banner: off   # desligada
+
+flags:
+  checkout_v2: false  # valor fixo deste ambiente
+  pix: true
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>Nome do ambiente (aparece no painel). Se faltar, usa o nome do arquivo.</td>
+</tr>
+<tr>
+<td><code>features.&lt;id&gt;: auto</code></td>
+<td>As flags decidem. É o mesmo que não listar a feature.</td>
+</tr>
+<tr>
+<td><code>features.&lt;id&gt;: off</code></td>
+<td>Feature desligada neste ambiente.</td>
+</tr>
+<tr>
+<td><code>features.&lt;id&gt;: v2</code></td>
+<td>Fixa a versão (<strong>pin</strong>). Ainda respeita <code>minAppVersion</code>/<code>maxAppVersion</code> e <code>requires</code>; se não puder rodar, cai na padrão.</td>
+</tr>
+<tr>
+<td><code>flags.&lt;nome&gt;: true/false</code></td>
+<td>Valor da flag neste ambiente. <strong>O valor remoto (<code>FlagAdapter</code>) vence</strong>; este valor vale quando o remoto não tem a flag.</td>
+</tr>
+</tbody>
+</table>
+<p>Qual arquivo carregar é decisão do app. No exemplo:
+<code>--dart-define=VARIA_ENV=prd</code>.</p>
+<hr />
+<h2 id="varia"><code>Varia</code></h2>
+<p>A instância que decide tudo. Crie uma no início do app.</p>
+<pre><code class="language-dart">final varia = Varia(
+  features: variaFeatures,                     // gerado em lib/varia.g.dart
+  environment: VariaEnvironment.parse(yaml),   // arquivo do ambiente
+  appVersion: '4.2.0',                         // package_info_plus
+  flags: FlagAdapter(read: ...),               // seu serviço de flags
+  overrides: PersistentOverrideStore(...),     // escolhas do painel
+  locator: GetIt.I.get,                        // dependências dos construtores
+);
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Padrão</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>features</code></td>
+<td>obrigatório</td>
+<td>Lista de features. Use <code>variaFeatures</code> do arquivo gerado.</td>
+</tr>
+<tr>
+<td><code>environment</code></td>
+<td>ambiente vazio (<code>default</code>)</td>
+<td>O ambiente carregado. Pode ser trocado depois: <code>varia.environment = ...</code>.</td>
+</tr>
+<tr>
+<td><code>appVersion</code></td>
+<td>desconhecida</td>
+<td>Versão do app. <strong>Se desconhecida, só rodam versões sem <code>minAppVersion</code>/<code>maxAppVersion</code>.</strong></td>
+</tr>
+<tr>
+<td><code>flags</code></td>
+<td><code>MapFlagProvider()</code> vazio</td>
+<td>De onde vêm as flags remotas (normalmente um <code>FlagAdapter</code>).</td>
+</tr>
+<tr>
+<td><code>overrides</code></td>
+<td><code>InMemoryOverrideStore()</code></td>
+<td>Onde ficam as escolhas do painel.</td>
+</tr>
+<tr>
+<td><code>observers</code></td>
+<td>nenhum</td>
+<td>Recebem as exposições (qual versão cada feature usou), por exemplo para analytics.</td>
+</tr>
+<tr>
+<td><code>locator</code></td>
+<td>nenhum</td>
+<td>Função que entrega dependências: <code>GetIt.I.get</code>, <code>Modular.get</code>. Necessário se alguma versão tem parâmetros no construtor.</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Método</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>get&lt;T&gt;()</code></td>
+<td>A versão ativa da feature <code>T</code>. Uma instância por versão, reaproveitada. Erro se a feature estiver desligada. Use para telas, regras, services.</td>
+</tr>
+<tr>
+<td><code>maybeGet&lt;T&gt;()</code></td>
+<td>Igual, mas retorna <code>null</code> se desligada.</td>
+</tr>
+<tr>
+<td><code>create&lt;T&gt;()</code></td>
+<td><strong>Instância nova</strong> a cada chamada. Use para controllers e blocs.</td>
+</tr>
+<tr>
+<td><code>maybeCreate&lt;T&gt;()</code></td>
+<td>Igual, mas <code>null</code> se desligada.</td>
+</tr>
+<tr>
+<td><code>resolutionOf&lt;T&gt;()</code> / <code>resolve('id')</code></td>
+<td>Qual versão foi escolhida, por quê (<code>override</code>, <code>environment</code>, <code>flag</code>, <code>fallback</code>) e o trace completo.</td>
+</tr>
+<tr>
+<td><code>isEnabled('flag')</code></td>
+<td>Valor efetivo de uma flag.</td>
+</tr>
+<tr>
+<td><code>flagState('flag')</code></td>
+<td>Valor e origem: <code>override</code>, <code>provider</code>, <code>environment</code> ou <code>none</code>.</td>
+</tr>
+<tr>
+<td><code>validate()</code></td>
+<td>Lista problemas de configuração (pin de versão inexistente, <code>requires</code> quebrado).</td>
+</tr>
+<tr>
+<td><code>allFlags</code></td>
+<td>Todas as flags declaradas.</td>
+</tr>
+</tbody>
+</table>
+<p>Para o seu DI entregar a versão ativa sem o resto do app conhecer o Varia:</p>
+<pre><code class="language-dart">getIt.registerFactory&lt;PagamentoController&gt;(() =&gt; varia.create&lt;PagamentoController&gt;());
+</code></pre>
+<hr />
+<h2 id="observers-analytics">Observers (analytics)</h2>
+<table>
+<thead>
+<tr>
+<th>API</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Varia(observers: [...])</code></td>
+<td>Recebe eventos, por exemplo para registrar exposições no analytics.</td>
+</tr>
+<tr>
+<td><code>ExposureCallback((Exposure e) {...})</code></td>
+<td>Observer a partir de uma função.</td>
+</tr>
+<tr>
+<td><code>VariaObserver</code></td>
+<td>Classe base; sobrescreva <code>onExposure</code>.</td>
+</tr>
+<tr>
+<td><code>Exposure</code></td>
+<td><code>featureId</code>, <code>variantId</code> (null = desligada), <code>reason</code>, <code>flag</code>, <code>environment</code>, <code>appVersion</code>, <code>isOff</code>, <code>toMap()</code> (mapa simples para <code>logEvent</code>).</td>
+</tr>
+</tbody>
+</table>
+<p>A exposição é registrada quando a feature é <strong>usada</strong> (<code>get</code>, <code>maybeGet</code>,
+<code>create</code>, <code>maybeCreate</code>, <code>context.feature</code>, <code>FeatureBuilder</code>), uma vez por
+feature e versão; trocar de versão registra de novo. Erros lançados por um
+observer vão para o tratador de erros da zona e nunca quebram a feature.</p>
+<hr />
+<h2 id="como-a-versão-é-escolhida">Como a versão é escolhida</h2>
+<p>Para cada feature, vale a primeira regra que se aplica:</p>
+<ol>
+<li><strong>Override</strong> do painel de debug. Ignora versão do app e <code>requires</code>.</li>
+<li><strong>Pin do ambiente</strong>: <code>off</code> desliga; <code>v2</code> fixa (se a v2 puder rodar).</li>
+<li><strong>Flags</strong>: da versão mais nova para a mais antiga, a primeira com flag
+ligada, versão do app compatível e <code>requires</code> atendido.</li>
+<li><strong>Padrão</strong> (<code>isDefault: true</code>), se o <code>requires</code> dela for atendido.</li>
+<li>Senão, a feature fica <strong>desligada</strong>.</li>
+</ol>
+<p>Valor de cada flag: <strong>override → provedor remoto → <code>flags:</code> do ambiente →
+<code>false</code></strong>.</p>
+<p>Cada decisão tem um <strong>trace</strong> explicando o porquê, visível no painel.</p>
+<hr />
+<h2 id="flutter">Flutter</h2>
+<h3 id="variascope"><code>VariaScope</code></h3>
+<p>Coloque acima do <code>MaterialApp</code>. Faz os widgets reconstruírem quando flags,
+overrides ou ambiente mudam.</p>
+<pre><code class="language-dart">runApp(VariaScope(varia: varia, child: const MyApp()));
+</code></pre>
+<h3 id="extensões-no-buildcontext">Extensões no <code>BuildContext</code></h3>
+<table>
+<thead>
+<tr>
+<th>Chamada</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>context.feature&lt;T&gt;()</code></td>
+<td>Versão ativa de <code>T</code> (reconstrói quando muda). Erro se desligada.</td>
+</tr>
+<tr>
+<td><code>context.maybeFeature&lt;T&gt;()</code></td>
+<td>Igual, ou <code>null</code> se desligada.</td>
+</tr>
+<tr>
+<td><code>context.createFeature&lt;T&gt;()</code></td>
+<td>Instância nova (controllers). Chame no <code>initState</code>, não no <code>build</code>.</td>
+</tr>
+<tr>
+<td><code>context.flag('nome')</code></td>
+<td>Valor efetivo de uma flag.</td>
+</tr>
+<tr>
+<td><code>context.varia</code></td>
+<td>A instância <code>Varia</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="widgets">Widgets</h3>
+<table>
+<thead>
+<tr>
+<th>Widget</th>
+<th>Parâmetros</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FeatureBuilder&lt;T&gt;</code></td>
+<td><code>builder: (context, feature)</code>, <code>off:</code> (opcional)</td>
+<td>Constrói com a versão ativa; mostra <code>off</code> (ou nada) se a feature estiver desligada.</td>
+</tr>
+<tr>
+<td><code>FlagBuilder</code></td>
+<td><code>flag:</code>, <code>builder: (context, ligada)</code></td>
+<td>Constrói conforme uma flag.</td>
+</tr>
+<tr>
+<td><code>VariaDebugOverlay</code></td>
+<td><code>child</code>, <code>enabled</code> (padrão: fora de release)</td>
+<td>Puxador na borda direita que abre o painel. Coloque no <code>MaterialApp.builder</code>.</td>
+</tr>
+<tr>
+<td><code>VariaDebugPanel</code></td>
+<td><code>onClose</code> (opcional)</td>
+<td>O painel em si, se quiser abrir por uma rota sua.</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-dart">MaterialApp(
+  builder: (context, child) =&gt; VariaDebugOverlay(child: child!),
+)
+</code></pre>
+<h3 id="o-painel-de-debug">O painel de debug</h3>
+<p>
+  <img src="/assets/images/app-home.png" width="260" alt="App com o puxador do painel na borda direita">
+  <img src="/assets/images/debug-panel.png" width="260" alt="Painel com features e flags">
+  <img src="/assets/images/debug-panel-override.png" width="260" alt="Checkout forçado na v1 e Pix desligado com o motivo">
+</p>
+<ol>
+<li><strong>App</strong>: o puxador fica na borda direita.</li>
+<li><strong>Painel</strong>: ambiente, versão do app e, para cada feature, a versão ativa e o
+motivo (<code>flag</code>, <code>fallback</code>, <code>override</code>…). Embaixo, cada flag com valor e
+origem e os botões <code>auto</code>/<code>on</code>/<code>off</code>.</li>
+<li><strong>Feature aberta</strong>: escolha <code>auto</code>, uma versão ou <code>off</code>. No print, o
+checkout foi forçado para a v1 e o Pix desligou sozinho, porque exige
+checkout v2 ou v3; o trace mostra o motivo. <strong>Reset</strong> desfaz tudo.</li>
+</ol>
+<p>Em builds de release o painel fica escondido. Para um flavor de QA:
+<code>VariaDebugOverlay(enabled: true, ...)</code>.</p>
+<hr />
+<h2 id="flags-remotas-flagadapter">Flags remotas: <code>FlagAdapter</code></h2>
+<p>O Varia não traz pacote para cada serviço de flags. O <code>FlagAdapter</code> conecta
+<strong>qualquer</strong> um (Firebase Remote Config, Unleash, Flagsmith, GrowthBook,
+LaunchDarkly, API própria). Receitas prontas no
+<a href="/pt-BR/docs/guides/remote-flags/">README</a>.</p>
+<pre><code class="language-dart">final flags = FlagAdapter(
+  read: (flag) =&gt; meuServico.valor(flag),   // bool?, null = &quot;não sei&quot;
+  changes: meuServico.quandoMudar,          // Stream opcional
+  name: (flag) =&gt; 'app_$flag',              // opcional
+);
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Obrigatório</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>read</code></td>
+<td>sim</td>
+<td>Recebe o nome da flag e devolve <code>true</code>, <code>false</code> ou <code>null</code>. <strong><code>null</code></strong> significa que o serviço não tem valor; aí vale o <code>flags:</code> do arquivo de ambiente.</td>
+</tr>
+<tr>
+<td><code>changes</code></td>
+<td>não</td>
+<td>Stream que avisa quando os valores mudaram. Cada evento faz o Varia reavaliar todas as features e redesenhar a tela.</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td>não</td>
+<td>Converte o nome da flag do código para o nome no serviço. Padrão: o mesmo nome.</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Método</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>refresh()</code></td>
+<td>Avisa o Varia que os valores mudaram. Use em serviços que avisam por callback em vez de stream.</td>
+</tr>
+<tr>
+<td><code>dispose()</code></td>
+<td>Para de ouvir o <code>changes</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Outras opções no núcleo:</p>
+<table>
+<thead>
+<tr>
+<th>Classe</th>
+<th>Uso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MapFlagProvider</code></td>
+<td>Valores em memória (testes, demos). <code>set('flag', true)</code> muda na hora.</td>
+</tr>
+<tr>
+<td><code>CompositeFlagProvider([a, b])</code></td>
+<td>Junta vários: o primeiro que tiver valor responde.</td>
+</tr>
+<tr>
+<td><code>FlagProvider</code></td>
+<td>Classe base, se quiser escrever o seu do zero: implemente <code>valueOf</code> e chame <code>notifyListeners()</code> quando mudar.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="integração-com-editores-extvaria">Integração com editores (<code>ext.varia.*</code>)</h2>
+<p>Em builds de debug e profile, o <code>VariaScope</code> registra extensões de serviço da
+VM do Dart, usadas pela extensão do VS Code para mostrar e controlar o app
+rodando. Você não precisa chamar nada; ficam desligadas em release.</p>
+<table>
+<thead>
+<tr>
+<th>Método</th>
+<th>Parâmetros</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ext.varia.getState</code></td>
+<td>-</td>
+<td>Ambiente, versão do app, cada feature (versão ativa, motivo, trace, override) e cada flag (valor, origem, override).</td>
+</tr>
+<tr>
+<td><code>ext.varia.setVariantOverride</code></td>
+<td><code>feature</code>, <code>variant</code> (<code>''</code> limpa, <code>off</code> desliga)</td>
+<td>Força uma versão no app rodando.</td>
+</tr>
+<tr>
+<td><code>ext.varia.setFlagOverride</code></td>
+<td><code>flag</code>, <code>value</code> (<code>true</code>, <code>false</code> ou <code>''</code>)</td>
+<td>Força uma flag.</td>
+</tr>
+<tr>
+<td><code>ext.varia.clearOverrides</code></td>
+<td>-</td>
+<td>Remove todos os overrides.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="overrides">Overrides</h2>
+<table>
+<thead>
+<tr>
+<th>Classe</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>InMemoryOverrideStore</code></td>
+<td>Padrão. Some ao reiniciar o app.</td>
+</tr>
+<tr>
+<td><code>PersistentOverrideStore(json:, save:)</code></td>
+<td>Sobrevive a reinícios. Você entrega o JSON salvo e uma função para salvar.</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-dart">final prefs = await SharedPreferences.getInstance();
+PersistentOverrideStore(
+  json: prefs.getString('varia.overrides'),
+  save: (json) =&gt; prefs.setString('varia.overrides', json),
+);
+</code></pre>
+</article>
+</main>
+</div>
+</body>
+</html>

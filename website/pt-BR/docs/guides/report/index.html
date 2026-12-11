@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relatório: o que roda onde · Varia</title>
+<meta name="description" content="Gera varia-report.html com uma tabela por feature: ambiente × versão do app, calculada com a mesma lógica que o app usa (pins, flags dos arquivos de…">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/guides/report/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/guides/report/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/guides/report/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="relatório-o-que-roda-onde">Relatório: o que roda onde</h1>
+<pre><code class="language-bash">dart run varia_cli:varia report
+</code></pre>
+<p>Gera <code>varia-report.html</code> com uma tabela por feature: <strong>ambiente × versão do
+app</strong>, calculada com a mesma lógica que o app usa (pins, flags dos arquivos de
+ambiente, <code>minAppVersion</code>, <code>requires</code>). Bom para publicar como artefato do CI
+ou anexar numa release. Flags remotas não são conhecidas offline; o relatório
+lista quais flags podem mudar cada feature.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

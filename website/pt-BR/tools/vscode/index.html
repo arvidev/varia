@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extensão do VS Code · Varia</title>
+<meta name="description" content="A varia (arvidev.varia) mostra e cria as versões de um projeto Dart ou Flutter que usa o Varia, e troca essas versões no app rodando. Instale pelo Visual…">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/tools/vscode/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/tools/vscode/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/tools/vscode/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="extensão-do-vs-code">Extensão do VS Code</h1>
+<p>A <strong>varia</strong> (<code>arvidev.varia</code>) mostra e cria as versões de um projeto Dart ou
+Flutter que usa o Varia, e troca essas versões no app rodando. Instale pelo
+<a href="https://marketplace.visualstudio.com/items?itemName=arvidev.varia">Visual Studio Marketplace</a>
+ou pela aba de extensões do VS Code (busque &quot;varia&quot;). Ela liga sozinha em
+qualquer workspace com um <code>varia.yaml</code>.</p>
+<h2 id="o-painel-varia">O painel Varia</h2>
+<p>Um ícone <strong>Varia</strong> na barra de atividades abre duas visões.</p>
+<p><strong>Features</strong>: todas as features e as versões de cada uma, com status, flag,
+faixa de versões do app e os ambientes que a fixam. Clique numa versão para
+abrir o arquivo.</p>
+<p><strong>Running app</strong>: aparece quando um app Dart ou Flutter roda em debug pelo VS
+Code (F5). Mostra, ao vivo, qual versão cada feature usa, por quê, e o valor
+de cada flag. Clique numa feature ou flag para forçar outra no app rodando; o
+ícone de reset limpa tudo. Usa as extensões de serviço <code>ext.varia.*</code> que o
+<code>varia_flutter</code> registra em builds de debug, então não há nada para
+configurar.</p>
+<h2 id="comandos">Comandos</h2>
+<table>
+<thead>
+<tr>
+<th>Comando</th>
+<th>Onde</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Varia: New Variant…</strong></td>
+<td>Botão direito numa pasta de feature, numa pasta de versão (<code>checkout/v1</code>) ou num arquivo delas</td>
+<td><code>varia variant</code>: pergunta o id e se copia só o arquivo principal (recomendado) ou a pasta inteira.</td>
+</tr>
+<tr>
+<td><strong>Varia: Fork into Newer Variant</strong></td>
+<td>Botão direito num arquivo de uma versão antiga</td>
+<td><code>varia fork</code>: copia o arquivo para a versão mais nova antes de você mudá-lo.</td>
+</tr>
+<tr>
+<td><strong>Check Shipped Variants</strong></td>
+<td>Ícone de escudo do painel</td>
+<td><code>varia check</code> nas mudanças ainda não commitadas.</td>
+</tr>
+<tr>
+<td><strong>Cleanup Report</strong></td>
+<td>Ícone de lixeira do painel</td>
+<td><code>varia cleanup</code>: o que pode ser apagado ou marcado como deprecated.</td>
+</tr>
+<tr>
+<td><strong>Init</strong></td>
+<td>Paleta de comandos</td>
+<td><code>varia init</code>: cria o <code>varia.yaml</code> e os ambientes.</td>
+</tr>
+<tr>
+<td><strong>Override Variant / Flag in Running App…</strong>, <strong>Reset Overrides</strong></td>
+<td>Visão Running app</td>
+<td>O mesmo que o painel de debug, pelo editor.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="configurações">Configurações</h2>
+<table>
+<thead>
+<tr>
+<th>Configuração</th>
+<th>Padrão</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>varia.command</code></td>
+<td><code>dart run varia_cli:varia</code></td>
+<td>Como a extensão roda o CLI, a partir da pasta do <code>varia.yaml</code>. Use <code>varia</code> se ele estiver ativado globalmente.</td>
+</tr>
+<tr>
+<td><code>varia.runBuildRunner</code></td>
+<td><code>true</code></td>
+<td>Oferece rodar o <code>build_runner</code> depois de criar uma versão.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="requisitos">Requisitos</h2>
+<p>Um projeto com <code>varia.yaml</code> e o <code>varia_cli</code> nas <code>dev_dependencies</code>; o app
+rodando precisa do <code>varia_flutter</code> com um <code>VariaScope</code>.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

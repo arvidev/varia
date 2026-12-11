@@ -12,3 +12,6 @@ vscode/node_modules/
 vscode/out/
 *.vsix
 varia-report.html
+
+# Local agent settings
+.claude/

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>varia_lints · Varia</title>
+<meta name="description" content="Plugin do analyzer para o Varia: avisos no editor e no flutter analyze quando o código contorna as versões das features.">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/tools/lints/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/tools/lints/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/tools/lints/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="varia_lints">varia_lints</h1>
+<p>Plugin do analyzer para o <a href="https://github.com/arvidev/varia#readme">Varia</a>:
+avisos no editor e no <code>flutter analyze</code> quando o código contorna as versões
+das features.</p>
+<pre><code class="language-yaml"># analysis_options.yaml na raiz do app
+plugins:
+  varia_lints:
+    version: ^0.0.4
+    diagnostics:
+      varia_prefer_extends: true   # opcional
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Regra</th>
+<th>Avisa quando</th>
+<th>Padrão</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>varia_direct_variant_use</code></td>
+<td>Uma versão é criada direto (<code>CheckoutV1()</code>).</td>
+<td>ligada</td>
+</tr>
+<tr>
+<td><code>varia_variant_import</code></td>
+<td>Um arquivo de fora da feature importa uma versão.</td>
+<td>ligada</td>
+</tr>
+<tr>
+<td><code>varia_raw_flag_read</code></td>
+<td>Uma flag é lida direto do SDK de flags, fora de um <code>FlagAdapter</code>.</td>
+<td>ligada</td>
+</tr>
+<tr>
+<td><code>varia_prefer_extends</code></td>
+<td>Uma versão usa <code>implements</code> no contrato em vez de <code>extends</code>.</td>
+<td>opcional</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Correções rápidas</strong> (a lâmpada do editor, <code>Ctrl+.</code> / <code>Cmd+.</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Aviso</th>
+<th>Correção</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>varia_direct_variant_use</code></td>
+<td>Troca <code>CheckoutV1()</code> por <code>context.feature&lt;CheckoutEntry&gt;()</code> (quando há um <code>BuildContext</code> por perto, ou dentro de um <code>State</code>) ou por <code>varia.get&lt;CheckoutEntry&gt;()</code> (quando há um <code>Varia</code> no escopo), já com os imports.</td>
+</tr>
+<tr>
+<td><code>varia_prefer_extends</code></td>
+<td>Troca <code>implements CheckoutEntry</code> por <code>extends CheckoutEntry</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Arquivos gerados (<code>*.g.dart</code>) e testes são ignorados. Reinicie o analysis
+server depois de mudar a seção <code>plugins</code>.</p>
+<h2 id="exemplo">Exemplo</h2>
+<pre><code class="language-yaml"># analysis_options.yaml (raiz do app)
+plugins:
+  varia_lints: ^0.0.4
+</code></pre>
+<pre><code class="language-dart">import 'features/checkout/v1/checkout_v1.dart';
+//     ^ aviso: varia_variant_import
+
+final screen = CheckoutV1();
+//             ^ aviso: varia_direct_variant_use
+
+final on = remoteConfig.getBool('new_checkout');
+//                      ^ aviso: varia_raw_flag_read
+</code></pre>
+<p>Correção: importe o contrato e peça ao Varia, <code>context.feature&lt;CheckoutEntry&gt;()</code>,
+e leia flags só pelo <code>FlagAdapter</code>.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

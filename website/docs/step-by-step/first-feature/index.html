@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Create your first feature · Varia</title>
+<meta name="description" content="A feature has two parts, the contract and the first version, each in its own file.">
+<link rel="canonical" href="https://varia.arvidev.com/docs/step-by-step/first-feature/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/step-by-step/first-feature/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/first-feature/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="3-create-your-first-feature">3. Create your first feature</h1>
+<p>A feature has two parts, the <strong>contract</strong> and the <strong>first version</strong>, each in
+its own file.</p>
+<pre><code>lib/features/welcome/
+  welcome.dart            ← contract
+  v1/welcome_v1.dart      ← version 1
+</code></pre>
+<p><code>lib/features/welcome/welcome.dart</code>, the contract (what the feature does):</p>
+<pre><code class="language-dart">import 'package:flutter/widgets.dart';
+import 'package:varia_flutter/varia_flutter.dart';
+
+@Feature('welcome', description: 'Home screen message')
+abstract class Welcome {
+  Widget build(BuildContext context);
+}
+</code></pre>
+<p>Use <code>abstract class</code> (not <code>interface</code>): the contract can then gain methods
+later without breaking older versions (see
+<a href="/docs/contract/">when the contract changes</a>).</p>
+<p><code>lib/features/welcome/v1/welcome_v1.dart</code>, the first version (how it does it):</p>
+<pre><code class="language-dart">import 'package:flutter/widgets.dart';
+import 'package:varia_flutter/varia_flutter.dart';
+
+import '../welcome.dart';
+
+@Variant('v1', isDefault: true)
+class WelcomeV1 extends Welcome {
+  @override
+  Widget build(BuildContext context) =&gt; const Text('Welcome!');
+}
+</code></pre>
+<p><code>isDefault: true</code> means &quot;use this one when nothing else picks another&quot;.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

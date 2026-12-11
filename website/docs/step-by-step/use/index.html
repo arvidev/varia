@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. Use it in the app · Varia</title>
+<meta name="description" content="lib/main.dart:">
+<link rel="canonical" href="https://varia.arvidev.com/docs/step-by-step/use/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/step-by-step/use/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/use/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="5-use-it-in-the-app">5. Use it in the app</h1>
+<p><code>lib/main.dart</code>:</p>
+<pre><code class="language-dart">import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:varia_flutter/varia_flutter.dart';
+
+import 'features/welcome/welcome.dart';
+import 'varia.g.dart';
+
+// Which environment to load: flutter run --dart-define=VARIA_ENV=prd
+const environment = String.fromEnvironment('VARIA_ENV', defaultValue: 'dev');
+
+Future&lt;void&gt; main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final varia = Varia(
+    features: variaFeatures, // generated in step 4
+    environment: VariaEnvironment.parse(
+      await rootBundle.loadString('varia/environments/$environment.yaml'),
+    ),
+    appVersion: '1.0.0', // in a real app: package_info_plus
+  );
+
+  runApp(VariaScope(varia: varia, child: const App()));
+}
+
+class App extends StatelessWidget {
+  const App({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      // Handle on the screen edge that opens the debug panel.
+      builder: (context, child) =&gt; VariaDebugOverlay(child: child!),
+      home: Scaffold(
+        body: Center(
+          // The app asks for &quot;the welcome feature&quot;; Varia picks the version.
+          child: context.feature&lt;Welcome&gt;().build(context),
+        ),
+      ),
+    );
+  }
+}
+</code></pre>
+<p>Run the app: &quot;Welcome!&quot; shows up, plus a handle on the right edge that opens
+the <strong>debug panel</strong> (screenshots at the top). The panel is hidden in release
+builds.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

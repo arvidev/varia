@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9. Proteger no CI · Varia</title>
+<meta name="description" content="Se alguém editar a v1, que já está publicada, o check falha e diz o que fazer:">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/ci/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/ci/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/step-by-step/ci/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="9-proteger-no-ci">9. Proteger no CI</h1>
+<pre><code class="language-bash">dart run varia_cli:varia check
+</code></pre>
+<pre><code>✓ No shipped variant was edited (1 protected).
+</code></pre>
+<p>Se alguém editar a v1, que já está publicada, o check falha e diz o que fazer:</p>
+<pre><code>✗ welcome@v1: edited in place (live)
+    lib/features/welcome/v1/welcome_v1.dart
+
+Shipped variants are immutable: users are running them.
+Create a new variant and make the change there:
+    varia variant welcome --from v1
+</code></pre>
+<p>Coloque no CI para rodar em todo PR (GitHub Actions):</p>
+<pre><code class="language-yaml">- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- run: dart run varia_cli:varia check --base origin/${{ github.base_ref }}
+</code></pre>
+<p>Bug urgente em código publicado? <code>--allow welcome@v1</code> aceita a edição; explique
+o motivo no PR.</p>
+<p>O código compartilhado do qual as versões dependem (models, cliente de API,
+design system) também pode ser protegido, no <code>varia.yaml</code>:
+<code>protected_paths: [lib/core/**]</code>. Editar ou apagar arquivos ali passa a falhar
+o <code>check</code>; criar arquivos novos continua liberado.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

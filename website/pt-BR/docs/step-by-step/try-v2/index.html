@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. Testar a v2 · Varia</title>
+<meta name="description" content="Duas formas:">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/try-v2/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/try-v2/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/step-by-step/try-v2/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="8-testar-a-v2">8. Testar a v2</h1>
+<p>Duas formas:</p>
+<p><strong>Pelo painel de debug</strong> (bom para QA): abra o painel, toque na feature
+<code>welcome</code> e escolha <code>v2</code>. A tela troca na hora. A escolha vale só naquele
+aparelho.</p>
+<p><strong>Pelo ambiente</strong> (vale para todo mundo que rodar o app em dev): ligue a flag
+em <code>varia/environments/dev.yaml</code>:</p>
+<pre><code class="language-yaml">name: dev
+features:
+  welcome: auto
+flags:
+  welcome_v2: true
+</code></pre>
+<p>Agora, em dev, aparece a v2. Em stg e prd continua a v1, porque lá a flag está
+desligada.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

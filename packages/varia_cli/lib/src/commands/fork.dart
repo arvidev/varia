@@ -9,8 +9,10 @@ import 'base.dart';
 /// into a newer variant (that still imports it) so it can be changed there.
 class ForkCommand extends VariaCommand {
   ForkCommand() {
-    argParser.addOption('into',
-        help: 'Target variant id (default: the newest variant of the feature).');
+    argParser
+      ..addOption('into',
+          help: 'Target variant id (default: the newest variant of the feature).')
+      ..addFlag('dry-run', negatable: false, help: 'Only print what would be done.');
   }
 
   @override
@@ -21,7 +23,7 @@ class ForkCommand extends VariaCommand {
       'Copy one file from a variant into a newer variant, to change it there.';
 
   @override
-  String get invocation => 'varia fork <file> [--into v2]';
+  String get invocation => 'varia fork <file> [--into v2] [--dry-run]';
 
   @override
   Future<int> run() async {
@@ -63,21 +65,25 @@ class ForkCommand extends VariaCommand {
       usageException('${target.id} is not in its own folder ($targetDir).');
     }
 
+    final dryRun = argResults!['dry-run'] as bool;
     final result = forkFile(
       root: root,
       path: path,
       sourceDir: sourceDir,
       targetDir: targetDir,
       sources: project.sources(),
+      write: !dryRun,
     );
     if (result == null) {
       out.writeln(red('✗ ${p.join(targetDir, p.relative(path, from: sourceDir))} '
           'already exists.'));
       return 1;
     }
-    out.writeln(green('created ${result.created}'));
+    final (created, updatedVerb) =
+        dryRun ? ('would create', 'would update') : ('created', 'updated');
+    out.writeln(green('$created ${result.created}'));
     for (final updated in result.updated) {
-      out.writeln('updated $updated');
+      out.writeln('$updatedVerb $updated');
     }
     if (result.stillUsingOriginal.isNotEmpty) {
       out
@@ -102,12 +108,14 @@ class ForkResult {
 /// Copies [path] (inside [sourceDir]) to the same place inside [targetDir]
 /// and points the target variant's imports at the copy. Returns `null` if
 /// the copy already exists. [sources] maps every project file to its content.
+/// With [write] false nothing is written: the result says what would be.
 ForkResult? forkFile({
   required String root,
   required String path,
   required String sourceDir,
   required String targetDir,
   required Map<String, String> sources,
+  bool write = true,
 }) {
   final relative = p.relative(path, from: sourceDir);
   final newPath = p.join(targetDir, relative);
@@ -122,10 +130,13 @@ ForkResult? forkFile({
   }
 
   final content = File(p.join(root, path)).readAsStringSync();
-  File(p.join(root, newPath))
-    ..createSync(recursive: true)
-    ..writeAsStringSync(
-        relocateImports(content, from: path, to: newPath, redirects: redirects));
+  final forked =
+      relocateImports(content, from: path, to: newPath, redirects: redirects);
+  if (write) {
+    File(p.join(root, newPath))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(forked);
+  }
 
   final updated = <String>[];
   for (final MapEntry(key: file, value: text) in sources.entries) {
@@ -133,7 +144,7 @@ ForkResult? forkFile({
     final rewritten =
         relocateImports(text, from: file, to: file, redirects: {path: newPath});
     if (rewritten != text) {
-      File(p.join(root, file)).writeAsStringSync(rewritten);
+      if (write) File(p.join(root, file)).writeAsStringSync(rewritten);
       updated.add(file);
     }
   }
@@ -147,9 +158,7 @@ ForkResult? forkFile({
   ];
   while (queue.isNotEmpty) {
     final file = queue.removeLast();
-    final text = file == newPath
-        ? File(p.join(root, newPath)).readAsStringSync()
-        : sources[_key(sources, file)];
+    final text = file == newPath ? forked : sources[_key(sources, file)];
     if (text == null) continue;
     for (final imported in relativeImportsOf(text, file)) {
       final key = _key(sources, imported);

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flags remotas (qualquer serviço) · Varia</title>
+<meta name="description" content="Para ligar e desligar versões em produção sem publicar nada, conecte o seu serviço de flags com o FlagAdapter. Ele funciona com qualquer serviço: você só…">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/guides/remote-flags/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/guides/remote-flags/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/guides/remote-flags/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="flags-remotas-qualquer-serviço">Flags remotas (qualquer serviço)</h1>
+<p>Para ligar e desligar versões em produção sem publicar nada, conecte o seu
+serviço de flags com o <strong><code>FlagAdapter</code></strong>. Ele funciona com qualquer serviço:
+você só informa duas coisas.</p>
+<ul>
+<li><strong><code>read</code></strong>: como ler uma flag. Devolva <code>null</code> quando o serviço não tem valor
+para ela; aí vale o arquivo de ambiente.</li>
+<li><strong><code>changes</code></strong> (opcional): um stream que avisa quando os valores mudaram. Se o
+serviço usa callback em vez de stream, chame <code>flags.refresh()</code> nele.</li>
+</ul>
+<p>O nome da flag no serviço é o mesmo do código (<code>welcome_v2</code>). Se for diferente,
+use <code>name: (flag) =&gt; 'app_$flag'</code>.</p>
+<p><strong>Firebase Remote Config:</strong></p>
+<pre><code class="language-dart">final rc = FirebaseRemoteConfig.instance;
+await rc.fetchAndActivate();
+
+final flags = FlagAdapter(
+  read: (flag) {
+    final value = rc.getValue(flag);
+    // valueStatic = não existe no console → usa o arquivo de ambiente
+    return value.source == ValueSource.valueStatic ? null : value.asBool();
+  },
+  changes: rc.onConfigUpdated.asyncMap((_) =&gt; rc.activate()),
+);
+</code></pre>
+<p><strong>Unleash:</strong></p>
+<pre><code class="language-dart">final unleash = UnleashClient(url: ..., clientKey: ..., appName: 'meu_app');
+
+final flags = FlagAdapter(
+  read: (flag) =&gt; unleash.clientState == ClientState.initializing
+      ? null                      // ainda não carregou → arquivo de ambiente
+      : unleash.isEnabled(flag),
+);
+unleash.on('update', (_) =&gt; flags.refresh());
+await unleash.start();
+</code></pre>
+<p><strong>Sua própria API:</strong></p>
+<pre><code class="language-dart">var remote = &lt;String, bool&gt;{};
+final flags = FlagAdapter(read: (flag) =&gt; remote[flag]);
+
+Future&lt;void&gt; sync() async {
+  remote = await minhaApi.buscarFlags();
+  flags.refresh();
+}
+</code></pre>
+<p>Depois é só passar ao Varia: <code>Varia(..., flags: flags)</code>. O valor remoto vence
+o do arquivo de ambiente, e as mudanças chegam ao app na hora.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

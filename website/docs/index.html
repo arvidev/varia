@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Introduction · Varia</title>
+<meta name="description" content="Change by addition, not by replacement.">
+<link rel="canonical" href="https://varia.arvidev.com/docs/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="introduction">Introduction</h1>
+<p><strong>Change by addition, not by replacement.</strong></p>
+<p>With Varia, code that already shipped <strong>is never edited</strong>. When something must
+change, you add a <strong>new version next to it</strong> (<code>v1</code>, <code>v2</code>, <code>v3</code>…) and choose
+which one runs per environment, remote flag, app version or from the in-app
+debug panel. If the new version misbehaves, turn its flag off and everyone is
+back on the previous one, without a new store release.</p>
+<p>
+<img src="/assets/images/app-home.png" width="230" alt="App with the panel handle on the right edge">
+<img src="/assets/images/debug-panel.png" width="230" alt="Panel listing features and flags">
+<img src="/assets/images/debug-panel-override.png" width="230" alt="Checkout overridden to v1; Pix turned off with the reason">
+</p>
+<h2 id="the-4-concepts">The 4 concepts</h2>
+<table>
+<thead>
+<tr>
+<th>Concept</th>
+<th>What it is</th>
+<th>In code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Feature</strong></td>
+<td>Something you want to switch or turn off: a screen, part of a screen, a controller, a business rule. Defined by a <strong>contract</strong> (an abstract class).</td>
+<td><code>@Feature('checkout')</code></td>
+</tr>
+<tr>
+<td><strong>Variant</strong></td>
+<td>A version of the feature (<code>v1</code>, <code>v2</code>…): a class that extends the contract, in its own folder.</td>
+<td><code>@Variant('v2')</code></td>
+</tr>
+<tr>
+<td><strong>Environment</strong></td>
+<td>One YAML file per environment (dev, stg, prd) saying which version of each feature to use.</td>
+<td><code>varia/environments/prd.yaml</code></td>
+</tr>
+<tr>
+<td><strong>Flag</strong></td>
+<td>An on/off switch (local or remote, like Firebase or Unleash) that turns a version on.</td>
+<td><code>flag: 'checkout_v2'</code></td>
+</tr>
+</tbody>
+</table>
+<p>The rest of the app only knows the contract. It asks for &quot;the checkout
+feature&quot; and Varia hands over the right version.</p>
+<hr />
+<h2 id="why-this-exists">Why this exists</h2>
+<p>Trunk-based development with feature flags solves most multi-environment pain,
+but in practice teams keep <strong>overwriting the old code</strong>, because it's the
+easiest thing to do, and then nothing can be turned off. Mobile is worse:
+binaries live on phones for months, there is no rollback and store review
+takes days. Varia makes the right way the easy way and the wrong way fail in
+CI.</p>
+<h2 id="step-by-step">Step by step</h2>
+<p>This walkthrough builds a simple feature, the welcome message (<code>welcome</code>), and
+takes it from v1 to v2 in production. Every step was tested on a new Flutter
+app.</p>
+<ol><li><a href="/docs/step-by-step/install/">Install</a></li><li><a href="/docs/step-by-step/environments/">Set up environments</a></li><li><a href="/docs/step-by-step/first-feature/">Create your first feature</a></li><li><a href="/docs/step-by-step/generate/">Generate the registry</a></li><li><a href="/docs/step-by-step/use/">Use it in the app</a></li><li><a href="/docs/step-by-step/ship/">Ship v1</a></li><li><a href="/docs/step-by-step/create-v2/">Change something: create v2</a></li><li><a href="/docs/step-by-step/try-v2/">Try v2</a></li><li><a href="/docs/step-by-step/ci/">Protect it in CI</a></li><li><a href="/docs/step-by-step/release/">Release to production</a></li><li><a href="/docs/step-by-step/delete/">Delete the old version</a></li></ol>
+</article>
+</main>
+</div>
+</body>
+</html>

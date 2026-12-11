@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analytics: qual versão cada usuário viu · Varia</title>
+<meta name="description" content="Para medir um rollout ou fazer um teste A/B você precisa saber qual versão cada usuário recebeu de fato. Registre um observer:">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/guides/analytics/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/guides/analytics/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/guides/analytics/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="analytics-qual-versão-cada-usuário-viu">Analytics: qual versão cada usuário viu</h1>
+<p>Para medir um rollout ou fazer um teste A/B você precisa saber qual versão
+cada usuário recebeu de fato. Registre um observer:</p>
+<pre><code class="language-dart">Varia(
+  ...,
+  observers: [
+    ExposureCallback((exposure) {
+      FirebaseAnalytics.instance.logEvent(
+        name: 'variant_exposure',
+        parameters: exposure.toMap(),
+        // {feature: checkout, variant: v2, reason: flag, flag: checkout_v2,
+        //  environment: prd, app_version: 4.2.0}
+      );
+    }),
+  ],
+);
+</code></pre>
+<ul>
+<li>A exposição é registrada quando o app <strong>usa</strong> a feature (<code>context.feature</code>,
+<code>FeatureBuilder</code>, <code>get</code>, <code>create</code>), não quando o painel ou o relatório só
+consultam.</li>
+<li><strong>Uma vez por feature e versão</strong>: redesenhar a tela não repete; uma flag,
+override ou ambiente que troque a versão registra de novo. Feature desligada
+registra <code>variant: off</code>.</li>
+<li>Funciona com qualquer ferramenta (Amplitude, Mixpanel, PostHog, sua API).
+Para vários destinos, passe vários observers ou estenda <code>VariaObserver</code>.</li>
+<li>Um observer que lança erro nunca quebra a feature: o erro vai para o
+tratador de erros da zona.</li>
+</ul>
+</article>
+</main>
+</div>
+</body>
+</html>

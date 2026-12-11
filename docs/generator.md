@@ -1,5 +1,7 @@
 # Generator reference (varia_generator)
 
+> 🇧🇷 [Versão em português](generator.pt-BR.md)
+
 `build_runner` generator for [Varia](https://github.com/arvidev/varia#readme).
 It reads every `@Feature` and `@Variant` in your package and writes
 `lib/varia.g.dart` with `variaFeatures`, the list you pass to `Varia`.
@@ -7,7 +9,7 @@ It reads every `@Feature` and `@Variant` in your package and writes
 ```yaml
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.3
+  varia_generator: ^0.0.4
 ```
 
 ```bash
@@ -38,12 +40,12 @@ the sources change and the digest no longer matches, they warn until
 ## Example
 
 ```yaml
-### pubspec.yaml
+# pubspec.yaml
 dependencies:
-  varia_flutter: ^0.0.3
+  varia_flutter: ^0.0.4
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.3
+  varia_generator: ^0.0.4
 ```
 
 ```dart

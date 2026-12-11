@@ -1,3 +1,7 @@
+## 0.0.4
+
+- Documentation: the guide and references are online at https://varia.arvidev.com (English and Portuguese).
+
 ## 0.0.3
 
 - Tested: widget rebuilds do not repeat exposures.

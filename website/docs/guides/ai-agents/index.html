@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI agents (MCP) · Varia</title>
+<meta name="description" content="varia mcp is an MCP server: it gives an AI agent (Claude Code, Cursor, Copilot, Codex...) the tools of Varia. The agent sees which versions are shipped,…">
+<link rel="canonical" href="https://varia.arvidev.com/docs/guides/ai-agents/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/guides/ai-agents/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/guides/ai-agents/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="ai-agents-mcp">AI agents (MCP)</h1>
+<p><code>varia mcp</code> is an MCP server: it gives an AI agent (Claude Code, Cursor,
+Copilot, Codex...) the tools of Varia. The agent sees which versions are
+shipped, creates the next one instead of editing them (<code>varia_variant</code>,
+<code>varia_fork</code>), runs the same check as CI (<code>varia_check</code>), searches this guide,
+and switches versions and flags in the running app. Install the command and
+register it in the agent:</p>
+<pre><code class="language-bash">dart pub global activate varia_cli
+</code></pre>
+<pre><code class="language-json">{&quot;mcpServers&quot;: {&quot;varia&quot;: {&quot;command&quot;: &quot;varia&quot;, &quot;args&quot;: [&quot;mcp&quot;, &quot;--project&quot;, &quot;/path/to/app&quot;]}}}
+</code></pre>
+<p><code>varia init --skills</code> also writes a skill that teaches agents to change code
+by addition. Every tool: <a href="/tools/mcp/">MCP server reference</a>.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

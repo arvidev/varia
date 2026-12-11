@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. Release to production · Varia</title>
+<meta name="description" content="Ship v2 turned off. It goes into the store build, but welcome_v2 is off in prd. Mark it status: VariantStatus.rollout.">
+<link rel="canonical" href="https://varia.arvidev.com/docs/step-by-step/release/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/step-by-step/release/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/release/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="10-release-to-production">10. Release to production</h1>
+<ol>
+<li>
+<p><strong>Ship v2 turned off.</strong> It goes into the store build, but <code>welcome_v2</code> is
+off in prd. Mark it <code>status: VariantStatus.rollout</code>.</p>
+</li>
+<li>
+<p><strong>Turn it on gradually</strong> with your flag service (Firebase, Unleash or any
+other), for part of the users, without a release (see
+<a href="/docs/guides/remote-flags/">remote flags</a>). Problem? Turn the flag off and
+everyone is back on v1.</p>
+</li>
+<li>
+<p><strong>Consolidate.</strong> Once v2 is fine, it becomes the default and prd pins it:</p>
+<pre><code class="language-dart">// v2
+@Variant('v2', flag: 'welcome_v2', isDefault: true, status: VariantStatus.live)
+// v1: drop isDefault (only one default per feature)
+@Variant('v1', status: VariantStatus.live)
+</code></pre>
+<pre><code class="language-yaml"># varia/environments/prd.yaml
+name: prd
+features:
+  welcome: v2
+</code></pre>
+</li>
+</ol>
+</article>
+</main>
+</div>
+</body>
+</html>

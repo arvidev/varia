@@ -1,3 +1,7 @@
+## 0.0.4
+
+- Documentation: the guide and references are online at https://varia.arvidev.com (English and Portuguese).
+
 ## 0.0.3
 
 - `observers`, `VariaObserver`, `ExposureCallback` and `Exposure`: report which version each feature used, once per feature and version, for analytics and A/B tests.

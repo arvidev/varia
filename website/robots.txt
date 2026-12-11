@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://varia.arvidev.com/sitemap.xml

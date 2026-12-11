@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## 0.0.4 (2026-12-10)
+
+### Added
+- `varia mcp` (no `varia_cli`): servidor MCP para agentes de IA. Ferramentas do projeto (`varia_status`, `varia_feature`, `varia_variant`, `varia_fork`, `varia_rename`, `varia_check`, `varia_cleanup`, `varia_explain`, `varia_docs`; as que mudam arquivos simulam até `"apply": true`) e do app rodando pelo VM service (`varia_connect`, `varia_app_state`, `varia_set_variant`, `varia_set_flag`, `varia_clear_overrides`).
+- Skill `varia` para agentes (`skills/varia/SKILL.md`), copiada para o projeto por `varia init --skills` e embutida no `varia_cli` junto com a documentação que o `varia_docs` busca.
+- `varia fork --dry-run`.
+- Site https://varia.arvidev.com (inglês e português), gerado de `README.md` e `docs/` por `tool/build_site.dart`; o CI confere que está em dia e que os links funcionam.
+- Referências em português do gerador, dos lints e do MCP; página da extensão do VS Code (`docs/vscode.md`).
+
+### Changed
+- README: seção de agentes de IA (MCP), extensão do VS Code instalada pelo Marketplace, roadmap atualizado.
+
 ## 0.0.3 (2026-12-10)
 
 ### Added

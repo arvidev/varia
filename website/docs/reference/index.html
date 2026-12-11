@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference: annotations, environments and API · Varia</title>
+<meta name="description" content="Every parameter you can use. For terminal commands see the CLI reference.">
+<link rel="canonical" href="https://varia.arvidev.com/docs/reference/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/reference/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/reference/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="reference-annotations-environments-and-api">Reference: annotations, environments and API</h1>
+<p>Every parameter you can use. For terminal commands see the
+<a href="/tools/cli/">CLI reference</a>.</p>
+<ul>
+<li><a href="/docs/reference/#feature"><code>@Feature</code></a></li>
+<li><a href="/docs/reference/#variant"><code>@Variant</code></a></li>
+<li><a href="/docs/reference/#variantstatus"><code>VariantStatus</code></a></li>
+<li><a href="/docs/reference/#environment-file">Environment file</a></li>
+<li><a href="/docs/reference/#varia"><code>Varia</code></a></li>
+<li><a href="/docs/reference/#how-a-variant-is-chosen">How a variant is chosen</a></li>
+<li><a href="/docs/reference/#flutter">Flutter</a></li>
+<li><a href="/docs/reference/#remote-flags-flagadapter">Remote flags: <code>FlagAdapter</code></a></li>
+<li><a href="/docs/reference/#overrides">Overrides</a></li>
+</ul>
+<hr />
+<h2 id="feature"><code>@Feature</code></h2>
+<p>On the abstract class that defines the contract.</p>
+<pre><code class="language-dart">@Feature('checkout', description: 'Checkout flow')
+abstract class CheckoutEntry {
+  Widget buildScreen(BuildContext context, Cart cart);
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Type</th>
+<th>Required</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code> (1st, positional)</td>
+<td><code>String</code></td>
+<td>yes</td>
+<td>Stable feature name used by environments (<code>checkout: v1</code>), the panel and the CLI. Don't change it once shipped.</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td><code>String?</code></td>
+<td>no</td>
+<td>Shown in the debug panel, <code>varia status</code> and the VS Code extension.</td>
+</tr>
+</tbody>
+</table>
+<p>Use <strong><code>abstract class</code></strong> and make versions <strong><code>extend</code></strong> it, so the contract can
+gain methods with a default body without editing shipped versions.
+<code>implements</code> / <code>abstract interface class</code> also work, but then every new
+contract method forces edits to every version. For incompatible changes see
+<a href="/docs/contract/">when the contract changes</a>.</p>
+<hr />
+<h2 id="variant"><code>@Variant</code></h2>
+<p>On every class that extends the contract. Each one is a version of the
+feature.</p>
+<pre><code class="language-dart">@Variant(
+  'v2',
+  flag: 'checkout_v2',
+  minAppVersion: '4.2.0',
+  status: VariantStatus.rollout,
+  requires: {'auth': ['v2', 'v3']},
+  description: 'One-page checkout',
+)
+class CheckoutV2 extends CheckoutEntry { ... }
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Type</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code> (1st, positional)</td>
+<td><code>String</code></td>
+<td>-</td>
+<td>Unique inside the feature: <code>v1</code>, <code>v2</code>… <code>auto</code> and <code>off</code> are reserved. Natural order (<code>v2</code> &lt; <code>v10</code>) decides which is newest.</td>
+</tr>
+<tr>
+<td><code>flag</code></td>
+<td><code>String?</code></td>
+<td>none</td>
+<td>Flag that turns this variant on. When several flags are on, <strong>the newest variant wins</strong>. Without a flag the variant only runs as default, pinned or overridden.</td>
+</tr>
+<tr>
+<td><code>minAppVersion</code></td>
+<td><code>String?</code></td>
+<td>no limit</td>
+<td>Lowest app version (inclusive) allowed to run it, e.g. <code>'4.2.0'</code>.</td>
+</tr>
+<tr>
+<td><code>maxAppVersion</code></td>
+<td><code>String?</code></td>
+<td>no limit</td>
+<td>App version (exclusive) from which it no longer runs.</td>
+</tr>
+<tr>
+<td><code>isDefault</code></td>
+<td><code>bool</code></td>
+<td><code>false</code></td>
+<td>Used when nothing else selects a variant. <strong>At most one per feature.</strong> Without a default the feature is <strong>off</strong> until a flag, pin or override turns it on.</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td><code>VariantStatus</code></td>
+<td><code>dev</code></td>
+<td>Lifecycle stage. Anything but <code>dev</code> is <strong>protected</strong> by <code>varia check</code>.</td>
+</tr>
+<tr>
+<td><code>requires</code></td>
+<td><code>Map&lt;String, List&lt;String&gt;&gt;</code></td>
+<td><code>{}</code></td>
+<td>Other features this variant needs: <code>{'checkout': ['v2', 'v3']}</code>. <code>['*']</code> accepts any enabled variant. If unmet, the variant is skipped.</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td><code>String?</code></td>
+<td>-</td>
+<td>Free text.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Constructor:</strong> an unnamed constructor is required. Its required parameters
+are filled by the <code>locator</code> (get_it, modular…), see <a href="/docs/reference/#varia"><code>Varia</code></a>.</p>
+<hr />
+<h2 id="variantstatus"><code>VariantStatus</code></h2>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Meaning</th>
+<th>Protected by <code>check</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dev</code></td>
+<td>Being built, not shipped. Edit freely.</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>rollout</code></td>
+<td>Shipped to part of the users.</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>live</code></td>
+<td>Shipped to everyone somewhere.</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>deprecated</code></td>
+<td>Replaced; will be deleted.</td>
+<td>yes; deletable once unpinned and unimported</td>
+</tr>
+</tbody>
+</table>
+<p>Changing only <code>status</code> in the annotation is always allowed:
+<code>dev → rollout → live → deprecated → deleted</code>.</p>
+<hr />
+<h2 id="environment-file">Environment file</h2>
+<p><code>varia/environments/&lt;name&gt;.yaml</code>:</p>
+<pre><code class="language-yaml">name: prd
+features:
+  checkout: v1        # pinned
+  pix: auto           # flags decide
+  promo_banner: off   # turned off
+flags:
+  checkout_v2: false  # static value for this environment
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>Shown in the panel. Defaults to the file name.</td>
+</tr>
+<tr>
+<td><code>features.&lt;id&gt;: auto</code></td>
+<td>Flags decide (same as not listing it).</td>
+</tr>
+<tr>
+<td><code>features.&lt;id&gt;: off</code></td>
+<td>Feature off in this environment.</td>
+</tr>
+<tr>
+<td><code>features.&lt;id&gt;: v2</code></td>
+<td>Pin. Still subject to app version and <code>requires</code>; falls back to the default if it can't run.</td>
+</tr>
+<tr>
+<td><code>flags.&lt;name&gt;</code></td>
+<td>Static flag value. <strong>Remote providers win</strong>; this applies when they have no value.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="varia"><code>Varia</code></h2>
+<pre><code class="language-dart">final varia = Varia(
+  features: variaFeatures,                     // generated lib/varia.g.dart
+  environment: VariaEnvironment.parse(yaml),
+  appVersion: '4.2.0',                         // package_info_plus
+  flags: FlagAdapter(read: ...),               // your flag service
+  overrides: PersistentOverrideStore(...),
+  locator: GetIt.I.get,
+);
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>features</code></td>
+<td>required</td>
+<td>Use <code>variaFeatures</code> from the generated file.</td>
+</tr>
+<tr>
+<td><code>environment</code></td>
+<td>empty (<code>default</code>)</td>
+<td>Can be replaced later: <code>varia.environment = ...</code>.</td>
+</tr>
+<tr>
+<td><code>appVersion</code></td>
+<td>unknown</td>
+<td><strong>If unknown, only variants without app-version limits run.</strong></td>
+</tr>
+<tr>
+<td><code>flags</code></td>
+<td>empty <code>MapFlagProvider</code></td>
+<td>Remote flag source (usually a <code>FlagAdapter</code>).</td>
+</tr>
+<tr>
+<td><code>overrides</code></td>
+<td><code>InMemoryOverrideStore</code></td>
+<td>Debug panel choices.</td>
+</tr>
+<tr>
+<td><code>observers</code></td>
+<td>none</td>
+<td>Receive exposures (which version each feature used), e.g. for analytics.</td>
+</tr>
+<tr>
+<td><code>locator</code></td>
+<td>none</td>
+<td>Resolves constructor dependencies: <code>GetIt.I.get</code>, <code>Modular.get</code>.</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>get&lt;T&gt;()</code> / <code>maybeGet&lt;T&gt;()</code></td>
+<td>Active variant, one shared instance per variant (screens, rules, services). <code>maybe</code> returns <code>null</code> when off.</td>
+</tr>
+<tr>
+<td><code>create&lt;T&gt;()</code> / <code>maybeCreate&lt;T&gt;()</code></td>
+<td><strong>New instance</strong> every call (controllers, blocs).</td>
+</tr>
+<tr>
+<td><code>resolutionOf&lt;T&gt;()</code> / <code>resolve('id')</code></td>
+<td>Chosen variant, reason and trace.</td>
+</tr>
+<tr>
+<td><code>isEnabled('flag')</code> / <code>flagState('flag')</code></td>
+<td>Effective flag value (and its source).</td>
+</tr>
+<tr>
+<td><code>validate()</code></td>
+<td>Configuration problems.</td>
+</tr>
+<tr>
+<td><code>allFlags</code></td>
+<td>Every declared flag.</td>
+</tr>
+</tbody>
+</table>
+<p>Let your DI container hand out the active variant:</p>
+<pre><code class="language-dart">getIt.registerFactory&lt;PaymentController&gt;(() =&gt; varia.create&lt;PaymentController&gt;());
+</code></pre>
+<hr />
+<h2 id="observers-analytics">Observers (analytics)</h2>
+<table>
+<thead>
+<tr>
+<th>API</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Varia(observers: [...])</code></td>
+<td>Receive events, e.g. to log exposures to analytics.</td>
+</tr>
+<tr>
+<td><code>ExposureCallback((Exposure e) {...})</code></td>
+<td>Observer from a function.</td>
+</tr>
+<tr>
+<td><code>VariaObserver</code></td>
+<td>Base class; override <code>onExposure</code>.</td>
+</tr>
+<tr>
+<td><code>Exposure</code></td>
+<td><code>featureId</code>, <code>variantId</code> (null = off), <code>reason</code>, <code>flag</code>, <code>environment</code>, <code>appVersion</code>, <code>isOff</code>, <code>toMap()</code> (flat map for <code>logEvent</code>).</td>
+</tr>
+</tbody>
+</table>
+<p>Exposures are reported when a feature is <strong>used</strong> (<code>get</code>, <code>maybeGet</code>,
+<code>create</code>, <code>maybeCreate</code>, <code>context.feature</code>, <code>FeatureBuilder</code>), once per
+feature and version; a switch to another version reports again. Errors thrown
+by an observer go to the zone's error handler and never break the feature.</p>
+<hr />
+<h2 id="how-a-variant-is-chosen">How a variant is chosen</h2>
+<ol>
+<li><strong>Override</strong> (debug panel). Ignores app version and <code>requires</code>.</li>
+<li><strong>Environment pin</strong>: <code>off</code>, or a fixed variant if it can run.</li>
+<li><strong>Flags</strong>: newest first; flag on, app version allowed, <code>requires</code> met.</li>
+<li><strong>Default</strong>, if its <code>requires</code> are met.</li>
+<li>Otherwise <strong>off</strong>.</li>
+</ol>
+<p>Flag value: <strong>override → remote provider → environment <code>flags:</code> → <code>false</code></strong>.</p>
+<hr />
+<h2 id="flutter">Flutter</h2>
+<table>
+<thead>
+<tr>
+<th>API</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>VariaScope(varia:, child:)</code></td>
+<td>Above <code>MaterialApp</code>; rebuilds dependents on changes.</td>
+</tr>
+<tr>
+<td><code>context.feature&lt;T&gt;()</code> / <code>maybeFeature&lt;T&gt;()</code></td>
+<td>Active variant (rebuilds on change).</td>
+</tr>
+<tr>
+<td><code>context.createFeature&lt;T&gt;()</code></td>
+<td>New instance; call in <code>initState</code>.</td>
+</tr>
+<tr>
+<td><code>context.flag('name')</code> / <code>context.varia</code></td>
+<td>Flag value / the <code>Varia</code> instance.</td>
+</tr>
+<tr>
+<td><code>FeatureBuilder&lt;T&gt;(builder:, off:)</code></td>
+<td>Builds with the active variant, or <code>off</code> when the feature is off.</td>
+</tr>
+<tr>
+<td><code>FlagBuilder(flag:, builder:)</code></td>
+<td>Builds from a flag.</td>
+</tr>
+<tr>
+<td><code>VariaDebugOverlay(child:, enabled:)</code></td>
+<td>Edge handle that opens the panel; <code>enabled</code> defaults to non-release builds. Put it in <code>MaterialApp.builder</code>.</td>
+</tr>
+<tr>
+<td><code>VariaDebugPanel(onClose:)</code></td>
+<td>The panel itself, for your own route.</td>
+</tr>
+</tbody>
+</table>
+<p>
+  <img src="/assets/images/app-home.png" width="260" alt="App with the panel handle on the right edge">
+  <img src="/assets/images/debug-panel.png" width="260" alt="Panel listing features and flags">
+  <img src="/assets/images/debug-panel-override.png" width="260" alt="Checkout overridden to v1; Pix turned off with the reason">
+</p>
+<hr />
+<h2 id="remote-flags-flagadapter">Remote flags: <code>FlagAdapter</code></h2>
+<p>Varia ships no package per flag service. <code>FlagAdapter</code> plugs <strong>any</strong> of them
+(Firebase Remote Config, Unleash, Flagsmith, GrowthBook, LaunchDarkly, your own
+API). Ready-made recipes in the <a href="/docs/guides/remote-flags/">README</a>.</p>
+<pre><code class="language-dart">final flags = FlagAdapter(
+  read: (flag) =&gt; myService.value(flag),   // bool?, null = &quot;unknown&quot;
+  changes: myService.onChange,             // optional Stream
+  name: (flag) =&gt; 'app_$flag',             // optional
+);
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Required</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>read</code></td>
+<td>yes</td>
+<td>Flag name → <code>true</code>, <code>false</code> or <code>null</code>. <strong><code>null</code></strong> means no value, so the environment file's <code>flags:</code> apply.</td>
+</tr>
+<tr>
+<td><code>changes</code></td>
+<td>no</td>
+<td>Stream that fires when values change; every event re-evaluates all features.</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td>no</td>
+<td>Maps the flag name in code to the name in the service.</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>refresh()</code></td>
+<td>Tell Varia values changed (for callback-based services).</td>
+</tr>
+<tr>
+<td><code>dispose()</code></td>
+<td>Stop listening to <code>changes</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Also in the core: <code>MapFlagProvider</code> (in memory, <code>set('flag', true)</code>),
+<code>CompositeFlagProvider([a, b])</code> (first with a value wins) and the
+<code>FlagProvider</code> base class (implement <code>valueOf</code>, call <code>notifyListeners()</code>).</p>
+<hr />
+<h2 id="editor-integration-extvaria">Editor integration (<code>ext.varia.*</code>)</h2>
+<p>In debug and profile builds <code>VariaScope</code> registers Dart VM service extensions,
+used by the VS Code extension to show and control the running app. Nothing to
+call; they are off in release builds.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Params</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ext.varia.getState</code></td>
+<td>-</td>
+<td>Environment, app version, every feature (active variant, reason, trace, override) and flag (value, source, override).</td>
+</tr>
+<tr>
+<td><code>ext.varia.setVariantOverride</code></td>
+<td><code>feature</code>, <code>variant</code> (<code>''</code> clears, <code>off</code> turns off)</td>
+<td>Force a variant in the running app.</td>
+</tr>
+<tr>
+<td><code>ext.varia.setFlagOverride</code></td>
+<td><code>flag</code>, <code>value</code> (<code>true</code>, <code>false</code>, <code>''</code>)</td>
+<td>Force a flag.</td>
+</tr>
+<tr>
+<td><code>ext.varia.clearOverrides</code></td>
+<td>-</td>
+<td>Remove every override.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="overrides">Overrides</h2>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>InMemoryOverrideStore</code></td>
+<td>Default; lost on restart.</td>
+</tr>
+<tr>
+<td><code>PersistentOverrideStore(json:, save:)</code></td>
+<td>Survives restarts (e.g. shared_preferences).</td>
+</tr>
+</tbody>
+</table>
+</article>
+</main>
+</div>
+</body>
+</html>

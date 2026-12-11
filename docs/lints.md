@@ -1,5 +1,7 @@
 # Analyzer plugin reference (varia_lints)
 
+> 🇧🇷 [Versão em português](lints.pt-BR.md)
+
 Analyzer plugin for [Varia](https://github.com/arvidev/varia#readme):
 warnings in the editor and in `flutter analyze` when code bypasses feature
 variants.
@@ -8,7 +10,7 @@ variants.
 # analysis_options.yaml at the root of your app
 plugins:
   varia_lints:
-    version: ^0.0.3
+    version: ^0.0.4
     diagnostics:
       varia_prefer_extends: true   # optional
 ```
@@ -35,7 +37,7 @@ server after changing the `plugins` section.
 ```yaml
 # analysis_options.yaml (root of the app)
 plugins:
-  varia_lints: ^0.0.3
+  varia_lints: ^0.0.4
 ```
 
 ```dart

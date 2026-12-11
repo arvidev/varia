@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Varia · Versões de features para Flutter</title>
+<meta name="description" content="Versões de features para Flutter e Dart: mude adicionando, não substituindo. Troque versões por ambiente, flag remota, versão do app ou painel de debug.">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<main class="home">
+<section class="hero">
+  <img src="/assets/logo.svg" alt="" width="96" height="96">
+  <div>
+    <h1>Varia</h1>
+    <p>Mude adicionando, não substituindo.</p>
+  </div>
+</section>
+<p class="intro">Versões de features para Flutter e Dart. Código que já foi para produção <strong>não é editado</strong>: cada mudança é uma versão nova ao lado (<code>v1</code>, <code>v2</code>, <code>v3</code>…), e você escolhe qual roda por ambiente, flag remota, versão do app ou pelo painel de debug dentro do app. Uma versão com problema é desligada pela flag, sem nova publicação na loja.</p>
+<div class="actions">
+  <a class="button primary" href="/pt-BR/docs/step-by-step/install/">Começar</a>
+  <a class="button" href="/pt-BR/docs/">Ler a documentação</a>
+  <a class="button" href="/pt-BR/tools/">Ferramentas</a>
+</div>
+<h2>A mesma mudança, de dois jeitos</h2>
+<p class="section-lead">A mensagem de boas-vindas precisa mudar. À esquerda, o que costuma acontecer: o arquivo publicado é editado, todo mundo recebe de uma vez e só uma nova versão na loja desfaz. À direita, com o Varia: a v1 fica como foi publicada e a v2 entra ao lado, atrás de uma flag.</p>
+<div class="compare">
+<pre data-label="&lt;span class=&quot;compare-label old&quot;&gt;&lt;span class=&quot;dot&quot;&gt;&lt;/span&gt;Substituindo · lib/welcome.dart&lt;/span&gt;"><code class="language-dart">
+// lib/welcome.dart, edited in place
+class Welcome extends StatelessWidget {
+  const Welcome({super.key});
+
+  @override
+  Widget build(BuildContext context) =&gt;
+      const Text('Good to see you again!');
+      // was: const Text('Welcome!')
+}
+</code></pre>
+<pre data-label="&lt;span class=&quot;compare-label varia&quot;&gt;&lt;span class=&quot;dot&quot;&gt;&lt;/span&gt;Varia · lib/features/welcome/v2/welcome_v2.dart&lt;/span&gt;"><code class="language-dart">
+// v1/welcome_v1.dart stays untouched.
+@Variant('v2', flag: 'welcome_v2')
+class WelcomeV2 extends Welcome {
+  @override
+  Widget build(BuildContext context) =&gt;
+      const Text('Good to see you again!');
+}
+
+// Anywhere in the app:
+context.feature&lt;Welcome&gt;().build(context);
+</code></pre>
+</div>
+<ul class="section-lead">
+  <li><code>varia variant welcome</code> cria a v2 a partir da v1; <code>varia check</code> falha no CI se alguém editar a v1 em vez disso.</li>
+  <li>A v2 roda onde a flag estiver ligada: em dev, para o QA pelo painel de debug, para 5% dos usuários pelo seu serviço de flags.</li>
+  <li>Quando a v2 estiver boa, produção fixa ela; a v1 vira deprecated e, depois, é apagada.</li>
+</ul>
+<h2>O painel de debug</h2>
+<p class="section-lead">Todas as features e flags do app, qual versão roda e por quê. Toque para trocar, só naquele aparelho; some nos builds de release.</p>
+<div class="shots">
+  <img src="/assets/images/app-home.png" alt="App com a alça do painel na borda direita" width="230">
+  <img src="/assets/images/debug-panel.png" alt="Painel com features e flags" width="230">
+  <img src="/assets/images/debug-panel-override.png" alt="Uma feature forçada no painel" width="230">
+</div>
+<h2>O que vem junto</h2>
+<div class="cards">
+  <a href="/pt-BR/docs/step-by-step/use/"><strong>varia_flutter</strong><span>VariaScope, context.feature&lt;T&gt;(), FeatureBuilder e o painel de debug.</span></a>
+  <a href="/pt-BR/tools/generator/"><strong>varia_generator</strong><span>Escreve o registro de features a partir das anotações.</span></a>
+  <a href="/pt-BR/tools/cli/"><strong>varia</strong><span>O CLI: versões novas, fork, rename, check no CI, cleanup, report.</span></a>
+  <a href="/pt-BR/tools/lints/"><strong>varia_lints</strong><span>Avisos e correções no editor quando o código contorna o Varia.</span></a>
+  <a href="/pt-BR/tools/vscode/"><strong>Extensão do VS Code</strong><span>Features, versões novas e o app rodando, na barra lateral.</span></a>
+  <a href="/pt-BR/tools/mcp/"><strong>varia mcp</strong><span>As ferramentas do Varia para agentes de IA: eles adicionam versões em vez de editar código publicado.</span></a>
+</div>
+<h2>Para agentes de IA também</h2>
+<p class="section-lead">Registre o <code>varia mcp</code> no Claude Code, Cursor, Copilot ou Codex: o agente vê quais versões já foram publicadas, cria a próxima, roda a mesma verificação do CI e troca versões no app rodando.</p>
+<pre><code class="language-json">
+{&quot;mcpServers&quot;: {&quot;varia&quot;: {&quot;command&quot;: &quot;varia&quot;, &quot;args&quot;: [&quot;mcp&quot;, &quot;--project&quot;, &quot;/caminho/do/app&quot;]}}}
+</code></pre>
+</main>
+</body>
+</html>

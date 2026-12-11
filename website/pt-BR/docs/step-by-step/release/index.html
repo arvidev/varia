@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. Liberar em produção · Varia</title>
+<meta name="description" content="Publique a v2 desligada. Ela vai na versão da loja, mas a flag welcome_v2 está desligada em prd. Marque status: VariantStatus.rollout.">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/release/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/release/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/step-by-step/release/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="10-liberar-em-produção">10. Liberar em produção</h1>
+<ol>
+<li>
+<p><strong>Publique a v2 desligada.</strong> Ela vai na versão da loja, mas a flag
+<code>welcome_v2</code> está desligada em prd. Marque <code>status: VariantStatus.rollout</code>.</p>
+</li>
+<li>
+<p><strong>Ligue aos poucos</strong> pela flag remota. No seu serviço de flags (Firebase,
+Unleash ou outro), ligue <code>welcome_v2</code> para uma parte dos usuários, sem
+publicar nada (veja <a href="/pt-BR/docs/guides/remote-flags/">flags remotas</a>).
+Deu problema? Desligue a flag e todos voltam para a v1.</p>
+</li>
+<li>
+<p><strong>Consolide.</strong> Quando a v2 estiver bem, ela vira a padrão e prd passa a
+fixá-la:</p>
+<pre><code class="language-dart">// v2
+@Variant('v2', flag: 'welcome_v2', isDefault: true, status: VariantStatus.live)
+// v1: sai o isDefault (só pode haver uma padrão)
+@Variant('v1', status: VariantStatus.live)
+</code></pre>
+<pre><code class="language-yaml"># varia/environments/prd.yaml
+name: prd
+features:
+  welcome: v2
+</code></pre>
+</li>
+</ol>
+</article>
+</main>
+</div>
+</body>
+</html>

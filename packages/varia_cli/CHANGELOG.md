@@ -1,3 +1,10 @@
+## 0.0.4
+
+- `varia mcp`: an MCP server for AI agents. Project tools (`varia_status`, `varia_feature`, `varia_variant`, `varia_fork`, `varia_rename`, `varia_check`, `varia_cleanup`, `varia_explain`, `varia_docs`, the changing ones a dry run unless `"apply": true`) and tools of the running app over the VM service (`varia_connect`, `varia_app_state`, `varia_set_variant`, `varia_set_flag`, `varia_clear_overrides`). Serves MCP 2026-07-28 and earlier clients.
+- `varia init --skills`: writes the skill for AI agents to `.claude/skills/varia/SKILL.md`.
+- `varia fork --dry-run`.
+- Documentation: the guide and references are online at https://varia.arvidev.com (English and Portuguese).
+
 ## 0.0.3
 
 - `protected_paths` in `varia.yaml`: `check` treats shared code as shipped; `--allow path:<glob>` for exceptions.

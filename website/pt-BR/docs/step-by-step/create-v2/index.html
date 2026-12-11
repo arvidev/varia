@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. Mudar algo: criar a v2 · Varia</title>
+<meta name="description" content="Você precisa mudar a mensagem. Não edite a v1. Crie a v2:">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/create-v2/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/create-v2/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/step-by-step/create-v2/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="7-mudar-algo-criar-a-v2">7. Mudar algo: criar a v2</h1>
+<p>Você precisa mudar a mensagem. <strong>Não edite a v1.</strong> Crie a v2:</p>
+<pre><code class="language-bash">dart run varia_cli:varia variant welcome
+</code></pre>
+<pre><code>created lib/features/welcome/v2/welcome_v2.dart
+
+New variant welcome@v2 (copied from v1, status dev, flag &quot;welcome_v2&quot;).
+</code></pre>
+<p>O comando copiou a v1 para uma pasta nova, renomeou a classe para <code>WelcomeV2</code>,
+marcou como <code>dev</code> e criou a flag <code>welcome_v2</code>. A v1 continua intacta.</p>
+<p>Agora faça a mudança na v2:</p>
+<pre><code class="language-dart">@Variant('v2', flag: 'welcome_v2')
+class WelcomeV2 extends Welcome {
+  @override
+  Widget build(BuildContext context) =&gt; const Text('Que bom te ver de novo!');
+}
+</code></pre>
+<p>E gere o registro de novo:</p>
+<pre><code class="language-bash">dart run build_runner build
+</code></pre>
+<blockquote>
+<p><strong>Feature com vários arquivos?</strong> O <code>variant</code> copia só o arquivo principal;
+os outros continuam sendo importados da v1, o que é seguro porque a v1 nunca
+muda. Quando precisar alterar um deles, copie-o para a v2 primeiro:
+<code>dart run varia_cli:varia fork lib/features/welcome/v1/widgets/card.dart</code>.
+Para copiar a pasta inteira de uma vez, use <code>variant --full</code>.</p>
+</blockquote>
+</article>
+</main>
+</div>
+</body>
+</html>

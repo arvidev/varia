@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Gerar o registro · Varia</title>
+<meta name="description" content="Isso lê as anotações e cria lib/varia.g.dart com a lista de todas as features e versões, mais o lib/varia.manifest.json usado pelo CLI e pelo editor (ele…">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/generate/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/generate/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/step-by-step/generate/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="4-gerar-o-registro">4. Gerar o registro</h1>
+<pre><code class="language-bash">dart run build_runner build
+</code></pre>
+<p>Isso lê as anotações e cria <code>lib/varia.g.dart</code> com a lista de todas as
+features e versões, mais o <code>lib/varia.manifest.json</code> usado pelo CLI e pelo
+editor (ele permite ids e flags em constantes). <strong>Rode de novo sempre que
+criar, renomear ou apagar uma versão, e commite os dois arquivos.</strong></p>
+<p>Para conferir o que foi encontrado:</p>
+<pre><code class="language-bash">dart run varia_cli:varia status
+</code></pre>
+<pre><code>welcome  Mensagem da tela inicial
+  v1 ★    dev                 lib/features/welcome/v1/welcome_v1.dart
+  environments: dev=auto  stg=auto  prd=auto
+</code></pre>
+</article>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,4 @@
+# The site is plain files: every page is a folder with an index.html and
+# every link ends with "/", so no rewrite is needed.
+DirectoryIndex index.html
+ErrorDocument 404 /404.html

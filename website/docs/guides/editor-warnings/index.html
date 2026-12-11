@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editor warnings (analyzer plugin) · Varia</title>
+<meta name="description" content="Add to the app's root analysis_options.yaml:">
+<link rel="canonical" href="https://varia.arvidev.com/docs/guides/editor-warnings/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/guides/editor-warnings/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/guides/editor-warnings/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="editor-warnings-analyzer-plugin">Editor warnings (analyzer plugin)</h1>
+<p>Add to the app's <strong>root</strong> <code>analysis_options.yaml</code>:</p>
+<pre><code class="language-yaml">plugins:
+  varia_lints: ^0.0.4
+</code></pre>
+<p>Restart the analyzer (VS Code: <strong>Dart: Restart Analysis Server</strong>). Warnings
+show up in the editor and in <code>flutter analyze</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Warns when</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>varia_direct_variant_use</code></td>
+<td>A version is created directly (<code>CheckoutV1()</code>) instead of asking Varia, so flags, environments and the panel can't switch it.</td>
+<td>on</td>
+</tr>
+<tr>
+<td><code>varia_variant_import</code></td>
+<td>A file outside the feature imports a version. The rest of the app should import only the contract.</td>
+<td>on</td>
+</tr>
+<tr>
+<td><code>varia_raw_flag_read</code></td>
+<td>A flag is read straight from an SDK (Firebase, Unleash, Flagsmith, GrowthBook, LaunchDarkly…) outside <code>FlagAdapter</code>.</td>
+<td>on</td>
+</tr>
+<tr>
+<td><code>varia_prefer_extends</code></td>
+<td>A version <code>implements</code> the contract instead of <code>extends</code>.</td>
+<td>opt-in</td>
+</tr>
+</tbody>
+</table>
+<p>To turn on the opt-in one:</p>
+<pre><code class="language-yaml">plugins:
+  varia_lints:
+    version: ^0.0.4
+    diagnostics:
+      varia_prefer_extends: true
+</code></pre>
+<p><strong>Quick fixes</strong> (light bulb in the editor, <code>Ctrl+.</code> / <code>Cmd+.</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Warning</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>varia_direct_variant_use</code></td>
+<td>Replaces <code>CheckoutV1()</code> with <code>context.feature&lt;CheckoutEntry&gt;()</code> (when a <code>BuildContext</code> is at hand, or inside a <code>State</code>) or <code>varia.get&lt;CheckoutEntry&gt;()</code> (when a <code>Varia</code> is in scope), adding the imports.</td>
+</tr>
+<tr>
+<td><code>varia_prefer_extends</code></td>
+<td>Replaces <code>implements CheckoutEntry</code> with <code>extends CheckoutEntry</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Generated code (<code>*.g.dart</code>) and tests are not flagged. Editing a shipped
+version is still caught by <code>varia check</code> (step 9), since it needs git history.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

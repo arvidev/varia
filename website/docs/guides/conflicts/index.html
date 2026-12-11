@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two branches created the same version · Varia</title>
+<meta name="description" content="You and someone else both created checkout v3. Whoever merges second renames theirs:">
+<link rel="canonical" href="https://varia.arvidev.com/docs/guides/conflicts/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/guides/conflicts/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/guides/conflicts/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="two-branches-created-the-same-version">Two branches created the same version</h1>
+<p>You and someone else both created checkout <code>v3</code>. Whoever merges second renames
+theirs:</p>
+<pre><code class="language-bash">dart run varia_cli:varia rename checkout v3 v4
+dart run build_runner build
+</code></pre>
+<p>It renames the folder, files, class (<code>CheckoutV3</code> → <code>CheckoutV4</code>), annotation
+id, flag (<code>checkout_v3</code> → <code>checkout_v4</code>), imports pointing at it and the
+environment files, in one go. The two versions are siblings: v4 is not &quot;on top
+of&quot; v3. Only <code>dev</code> versions can be renamed, since shipped ones have users
+depending on their id and flag.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

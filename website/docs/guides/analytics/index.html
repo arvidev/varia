@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analytics: which version each user saw · Varia</title>
+<meta name="description" content="To measure a rollout or run an A/B test you need to know which version each user actually got. Register an observer:">
+<link rel="canonical" href="https://varia.arvidev.com/docs/guides/analytics/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/guides/analytics/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/guides/analytics/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="analytics-which-version-each-user-saw">Analytics: which version each user saw</h1>
+<p>To measure a rollout or run an A/B test you need to know which version each
+user actually got. Register an observer:</p>
+<pre><code class="language-dart">Varia(
+  ...,
+  observers: [
+    ExposureCallback((exposure) {
+      FirebaseAnalytics.instance.logEvent(
+        name: 'variant_exposure',
+        parameters: exposure.toMap(),
+        // {feature: checkout, variant: v2, reason: flag, flag: checkout_v2,
+        //  environment: prd, app_version: 4.2.0}
+      );
+    }),
+  ],
+);
+</code></pre>
+<ul>
+<li>An exposure is reported when the app <strong>uses</strong> a feature (<code>context.feature</code>,
+<code>FeatureBuilder</code>, <code>get</code>, <code>create</code>), not when the panel or the report only
+look at it.</li>
+<li><strong>Once per feature and version</strong>: rebuilding a screen doesn't repeat it; a
+flag change, override or new environment that switches the version reports
+again. A feature that is off reports <code>variant: off</code>.</li>
+<li>Works with any tool (Amplitude, Mixpanel, PostHog, your API). For several
+destinations, pass several observers, or extend <code>VariaObserver</code>.</li>
+<li>An observer that throws never breaks the feature: the error goes to the
+zone's error handler.</li>
+</ul>
+</article>
+</main>
+</div>
+</body>
+</html>

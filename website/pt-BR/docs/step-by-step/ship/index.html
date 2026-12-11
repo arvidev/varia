@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Publicar a v1 · Varia</title>
+<meta name="description" content="Quando a v1 for para a loja, marque-a como publicada:">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/ship/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/ship/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/step-by-step/ship/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="6-publicar-a-v1">6. Publicar a v1</h1>
+<p>Quando a v1 for para a loja, marque-a como publicada:</p>
+<pre><code class="language-dart">@Variant('v1', isDefault: true, status: VariantStatus.live)
+</code></pre>
+<p>A partir daqui a v1 está <strong>protegida</strong>: usuários estão rodando esse código, e
+ele não deve mais ser editado. O passo 9 garante isso.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Quando usar</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dev</code></td>
+<td>Em construção (padrão). Pode editar à vontade.</td>
+</tr>
+<tr>
+<td><code>rollout</code></td>
+<td>Liberada para parte dos usuários.</td>
+</tr>
+<tr>
+<td><code>live</code></td>
+<td>Liberada para todos.</td>
+</tr>
+<tr>
+<td><code>deprecated</code></td>
+<td>Substituída; vai ser apagada.</td>
+</tr>
+</tbody>
+</table>
+</article>
+</main>
+</div>
+</body>
+</html>

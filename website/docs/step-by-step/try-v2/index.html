@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. Try v2 · Varia</title>
+<meta name="description" content="From the debug panel (great for QA): open the panel, tap welcome, pick v2. The screen switches right away, on that device only.">
+<link rel="canonical" href="https://varia.arvidev.com/docs/step-by-step/try-v2/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/step-by-step/try-v2/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/try-v2/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="8-try-v2">8. Try v2</h1>
+<p><strong>From the debug panel</strong> (great for QA): open the panel, tap <code>welcome</code>, pick
+<code>v2</code>. The screen switches right away, on that device only.</p>
+<p><strong>From the environment</strong> (for everyone running dev): turn the flag on in
+<code>varia/environments/dev.yaml</code>:</p>
+<pre><code class="language-yaml">name: dev
+features:
+  welcome: auto
+flags:
+  welcome_v2: true
+</code></pre>
+<p>dev now shows v2; stg and prd still show v1.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

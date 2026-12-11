@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Ship v1 · Varia</title>
+<meta name="description" content="When v1 goes to the store, mark it as shipped:">
+<link rel="canonical" href="https://varia.arvidev.com/docs/step-by-step/ship/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/step-by-step/ship/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/step-by-step/ship/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="6-ship-v1">6. Ship v1</h1>
+<p>When v1 goes to the store, mark it as shipped:</p>
+<pre><code class="language-dart">@Variant('v1', isDefault: true, status: VariantStatus.live)
+</code></pre>
+<p>From now on v1 is <strong>protected</strong>: users run this code, so it must not be edited
+anymore. Step 9 enforces it.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dev</code></td>
+<td>Being built (default). Edit freely.</td>
+</tr>
+<tr>
+<td><code>rollout</code></td>
+<td>Released to part of the users.</td>
+</tr>
+<tr>
+<td><code>live</code></td>
+<td>Released to everyone.</td>
+</tr>
+<tr>
+<td><code>deprecated</code></td>
+<td>Replaced; will be deleted.</td>
+</tr>
+</tbody>
+</table>
+</article>
+</main>
+</div>
+</body>
+</html>

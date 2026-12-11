@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>varia (CLI) · Varia</title>
+<meta name="description" content="O CLI entra no app como dependência de desenvolvimento: flutter pub add dev:varia_cli (veja a instalação). Para chamar só varia em qualquer pasta: dart pub…">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/tools/cli/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/tools/cli/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/tools/cli/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="varia-cli">varia (CLI)</h1>
+<p>O CLI entra no app como dependência de desenvolvimento:
+<code>flutter pub add dev:varia_cli</code> (veja a <a href="/pt-BR/docs/step-by-step/install/">instalação</a>).
+Para chamar só <code>varia</code> em qualquer pasta: <code>dart pub global activate varia_cli</code>.</p>
+<p>Todos os comandos rodam <strong>na pasta que tem o <code>varia.yaml</code></strong> (a raiz do app):</p>
+<pre><code class="language-bash">dart run varia_cli:varia &lt;comando&gt; [opções]
+dart run varia_cli:varia help &lt;comando&gt;   # ajuda de um comando
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Comando</th>
+<th>Para quê</th>
+<th>Quando usar</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/pt-BR/tools/cli/#init"><code>init</code></a></td>
+<td>Cria a configuração</td>
+<td>Uma vez, ao adotar o Varia no app</td>
+</tr>
+<tr>
+<td><a href="/pt-BR/tools/cli/#status"><code>status</code></a></td>
+<td>Lista features, versões e ambientes</td>
+<td>Sempre que quiser ver o estado</td>
+</tr>
+<tr>
+<td><a href="/pt-BR/tools/cli/#variant"><code>variant</code></a></td>
+<td>Cria uma versão nova de uma feature</td>
+<td>Antes de mudar algo que já foi publicado</td>
+</tr>
+<tr>
+<td><a href="/pt-BR/tools/cli/#fork"><code>fork</code></a></td>
+<td>Copia um arquivo da versão antiga para a nova</td>
+<td>Quando a versão nova precisa mudar um arquivo que ainda importa da antiga</td>
+</tr>
+<tr>
+<td><a href="/pt-BR/tools/cli/#rename"><code>rename</code></a></td>
+<td>Renomeia uma versão em <code>dev</code></td>
+<td>Quando duas branches criaram a mesma versão</td>
+</tr>
+<tr>
+<td><a href="/pt-BR/tools/cli/#check"><code>check</code></a></td>
+<td>Barra edição de versão publicada</td>
+<td>No CI, em todo PR (e localmente antes do commit)</td>
+</tr>
+<tr>
+<td><a href="/pt-BR/tools/cli/#cleanup"><code>cleanup</code></a></td>
+<td>Mostra o que pode ser apagado</td>
+<td>De tempos em tempos, para não acumular versões</td>
+</tr>
+<tr>
+<td><a href="/pt-BR/tools/cli/#report"><code>report</code></a></td>
+<td>Gera um HTML com o que roda onde</td>
+<td>No CI ou antes de uma release</td>
+</tr>
+</tbody>
+</table>
+<p>Códigos de saída: <code>0</code> ok · <code>1</code> problema encontrado (<code>check</code>, <code>status</code>) · <code>64</code> uso errado (argumento faltando, feature desconhecida).</p>
+<hr />
+<h2 id="conceitos-usados-abaixo">Conceitos usados abaixo</h2>
+<ul>
+<li><strong>Feature</strong>: a classe com <code>@Feature('id')</code>, o contrato.</li>
+<li><strong>Variante</strong>: cada classe com <code>@Variant('v1')</code> que implementa o contrato. O ideal é cada uma viver numa pasta com o próprio nome (<code>checkout/v1/</code>). Essa pasta inteira pertence à variante.</li>
+<li><strong>Publicada</strong>: variante com <code>status</code> diferente de <code>dev</code> (<code>rollout</code>, <code>live</code> ou <code>deprecated</code>), <strong>ou</strong> fixada num ambiente protegido (<code>protected_environments</code> no <code>varia.yaml</code>, por padrão <code>prd</code>). Variante publicada não se edita, só ganha uma versão nova.</li>
+</ul>
+<hr />
+<h2 id="init">init</h2>
+<p>Cria a configuração inicial. Não sobrescreve arquivos que já existem.</p>
+<pre><code class="language-bash">dart run varia_cli:varia init
+</code></pre>
+<p>Cria:</p>
+<pre><code>varia.yaml                     # configuração do CLI
+varia/environments/dev.yaml    # um arquivo por ambiente
+varia/environments/stg.yaml
+varia/environments/prd.yaml
+</code></pre>
+<p><code>varia.yaml</code>:</p>
+<pre><code class="language-yaml">source_dirs: [lib]                      # onde procurar @Feature/@Variant
+environments_dir: varia/environments    # onde ficam os ambientes
+protected_environments: [prd]           # versões fixadas aqui ficam protegidas
+protected_paths: [lib/core/**]          # código compartilhado tratado como publicado
+</code></pre>
+<hr />
+<h2 id="status">status</h2>
+<p>Lista cada feature, suas versões e o que cada ambiente usa.</p>
+<pre><code class="language-bash">dart run varia_cli:varia status
+dart run varia_cli:varia status --json   # saída para ferramentas (a extensão do VS Code usa)
+</code></pre>
+<p>Exemplo de saída:</p>
+<pre><code>checkout  Checkout flow
+  v1 ★    live                lib/features/checkout/v1/checkout_v1.dart
+  v2      rollout             flag checkout_v2, app &gt;=4.2.0
+  v3      dev                 flag checkout_v3, app &gt;=4.3.0
+  environments: dev=auto  stg=auto  prd=v1
+</code></pre>
+<ul>
+<li><code>★</code> marca a versão padrão (<code>isDefault: true</code>).</li>
+<li>Cada linha mostra o status, a flag que liga a versão, a faixa de versão do app e o <code>requires</code>.</li>
+<li><code>environments</code> mostra o que cada ambiente diz: <code>auto</code> (as flags decidem), <code>off</code> (desligada) ou uma versão fixa.</li>
+</ul>
+<p>No fim, avisa sobre problemas, como um ambiente fixando uma versão que não existe ou uma variante que não implementa nenhuma feature. <strong>Sai com código <code>1</code> se houver algum aviso.</strong></p>
+<p>Ids, flags e versões escritos com <strong>constantes</strong> (<code>@Variant(kV2, flag: Flags.v2)</code>) vêm do <code>lib/varia.manifest.json</code>, gerado pelo <code>build_runner</code>. Se o
+manifesto não existe ou está mais velho que as fontes, o <code>status</code> avisa
+(<code>run dart run build_runner build</code>) e lista só o que consegue ler do texto. No
+<code>status --json</code>, aparece como <code>&quot;manifest&quot;: &quot;fresh&quot; | &quot;stale&quot; | &quot;missing&quot;</code>.</p>
+<hr />
+<h2 id="variant">variant</h2>
+<p>Cria uma versão nova de uma feature <strong>sem tocar na anterior</strong>.</p>
+<pre><code class="language-bash">dart run varia_cli:varia variant &lt;feature&gt; [opções]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Opção</th>
+<th>Padrão</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--from &lt;id&gt;</code></td>
+<td>a versão mais nova</td>
+<td>De qual versão partir</td>
+</tr>
+<tr>
+<td><code>--id &lt;id&gt;</code></td>
+<td>próximo número (<code>v2</code> → <code>v3</code>)</td>
+<td>Id da versão nova</td>
+</tr>
+<tr>
+<td><code>--flag &lt;nome&gt;</code></td>
+<td><code>&lt;feature&gt;_&lt;id&gt;</code></td>
+<td>Flag que liga a versão nova</td>
+</tr>
+<tr>
+<td><code>--full</code></td>
+<td>desligado</td>
+<td>Copia a pasta inteira em vez de só o arquivo de entrada</td>
+</tr>
+<tr>
+<td><code>--dry-run</code></td>
+<td>desligado</td>
+<td>Só mostra o que faria, sem criar nada</td>
+</tr>
+</tbody>
+</table>
+<h3 id="o-que-acontece-modo-padrão">O que acontece (modo padrão)</h3>
+<p>Com <code>checkout/v1/</code> contendo <code>checkout_v1.dart</code> (a classe anotada) e <code>widgets/summary.dart</code>:</p>
+<pre><code class="language-bash">dart run varia_cli:varia variant checkout --from v1
+</code></pre>
+<ol>
+<li>Cria a pasta irmã <code>checkout/v2/</code> com <strong>só</strong> o arquivo de entrada: <code>checkout_v2.dart</code>.</li>
+<li>A classe é renomeada (<code>CheckoutV1</code> → <code>CheckoutV2</code>).</li>
+<li>A anotação é reescrita: id <code>v2</code>, flag <code>checkout_v2</code>, status <code>dev</code>, sem <code>isDefault</code>. <code>minAppVersion</code>, <code>maxAppVersion</code> e <code>requires</code> são mantidos.</li>
+<li>Os imports são ajustados: o que era <code>import 'widgets/summary.dart'</code> vira <code>import '../v1/widgets/summary.dart'</code>. A v2 reaproveita os arquivos da v1, o que é seguro porque a v1 nunca muda.</li>
+</ol>
+<pre><code>checkout/
+  v1/checkout_v1.dart        ← intacto
+  v1/widgets/summary.dart    ← intacto
+  v2/checkout_v2.dart        ← novo (importa ../v1/widgets/summary.dart)
+</code></pre>
+<p>Depois:</p>
+<pre><code class="language-bash">dart run build_runner build   # registra a v2
+</code></pre>
+<p>E ligue a v2 com a flag <code>checkout_v2</code>, pelo painel de debug ou num ambiente.</p>
+<h3 id="com---full">Com <code>--full</code></h3>
+<p>Copia todos os arquivos de <code>v1/</code> para <code>v2/</code>, e a v2 fica independente da v1. Use quando a mudança mexe em quase tudo.</p>
+<h3 id="variante-fora-de-pasta-própria">Variante fora de pasta própria</h3>
+<p>Se a variante não está numa pasta com o nome dela (por exemplo, <code>checkout/checkout_v1.dart</code>), o comando copia só o arquivo, ao lado do original (<code>checkout/checkout_v2.dart</code>).</p>
+<h3 id="erros">Erros</h3>
+<ul>
+<li>Feature desconhecida, versão <code>--from</code> inexistente ou <code>--id</code> já usado: sai com código <code>64</code>.</li>
+<li>Algum arquivo de destino já existe: não cria nada e sai com código <code>1</code>.</li>
+</ul>
+<hr />
+<h2 id="fork">fork</h2>
+<p>Copia <strong>um arquivo</strong> da versão antiga para a versão nova, para você alterá-lo lá.</p>
+<pre><code class="language-bash">dart run varia_cli:varia fork &lt;arquivo&gt; [--into &lt;id&gt;]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Opção</th>
+<th>Padrão</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--into &lt;id&gt;</code></td>
+<td>a versão mais nova da feature</td>
+<td>Para qual versão copiar</td>
+</tr>
+</tbody>
+</table>
+<p>Continuando o exemplo: a v2 importa <code>../v1/widgets/summary.dart</code> e você precisa mudar o resumo.</p>
+<pre><code class="language-bash">dart run varia_cli:varia fork lib/features/checkout/v1/widgets/summary.dart
+</code></pre>
+<ol>
+<li>Copia para <code>checkout/v2/widgets/summary.dart</code> (mesmo caminho relativo).</li>
+<li>Os arquivos da v2 que importavam <code>../v1/widgets/summary.dart</code> passam a importar <code>widgets/summary.dart</code>.</li>
+<li>Os imports da cópia são ajustados para continuar apontando para os mesmos arquivos. Se o <code>summary.dart</code> importava <code>format.dart</code> da v1, a cópia importa <code>../../v1/widgets/format.dart</code>, a não ser que o <code>format.dart</code> também já tenha sido copiado.</li>
+<li>Se algum arquivo da v1 que a v2 ainda usa importa o original, o comando avisa e sugere o <code>fork</code> dele também:</li>
+</ol>
+<pre><code>These v1 files used by v2 still import the original:
+    lib/features/checkout/v1/widgets/card.dart   →  varia fork lib/features/checkout/v1/widgets/card.dart
+</code></pre>
+<p>Regras:</p>
+<ul>
+<li>O arquivo precisa estar dentro de uma pasta de variante (<code>.../v1/...</code>).</li>
+<li>O destino precisa estar em <code>dev</code>. Não dá para fazer fork <strong>para</strong> uma versão publicada.</li>
+<li>Se o arquivo já existe no destino, nada é feito.</li>
+</ul>
+<hr />
+<h2 id="rename">rename</h2>
+<p>Renomeia uma versão que ainda está em <code>dev</code>. Serve para quando duas pessoas,
+em branches diferentes, criaram a mesma versão (duas <code>v3</code>): quem faz o merge
+depois renomeia a sua.</p>
+<pre><code class="language-bash">dart run varia_cli:varia rename &lt;feature&gt; &lt;id antigo&gt; &lt;id novo&gt; [opções]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Opção</th>
+<th>Padrão</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--flag &lt;nome&gt;</code></td>
+<td>renomeia se era <code>&lt;feature&gt;_&lt;id antigo&gt;</code></td>
+<td>Nome novo da flag</td>
+</tr>
+<tr>
+<td><code>--dry-run</code></td>
+<td>desligado</td>
+<td>Só mostra o que faria</td>
+</tr>
+</tbody>
+</table>
+<p><code>varia rename checkout v3 v4</code>:</p>
+<ol>
+<li>Move a pasta <code>checkout/v3/</code> para <code>checkout/v4/</code> e renomeia
+<code>checkout_v3.dart</code> para <code>checkout_v4.dart</code>.</li>
+<li>Renomeia a classe (<code>CheckoutV3</code> → <code>CheckoutV4</code>) e o id na anotação.</li>
+<li>Renomeia a flag <code>checkout_v3</code> para <code>checkout_v4</code> (se era o nome padrão).</li>
+<li>Corrige todos os imports que apontavam para arquivos da v3.</li>
+<li>Atualiza os arquivos de ambiente: pins (<code>checkout: v3</code>) e flags
+(<code>checkout_v3: true</code>).</li>
+</ol>
+<p>Depois rode <code>dart run build_runner build</code>.</p>
+<p>Recusa (código <code>64</code>) versões publicadas, porque usuários já dependem do id e da
+flag, ids que já existem e ids escritos com uma expressão (<code>@Variant(kV3)</code>):
+nesse caso, renomeie a constante à mão.</p>
+<hr />
+<h2 id="check">check</h2>
+<p>Falha quando uma versão publicada foi editada em vez de ganhar uma versão nova. É o que garante a regra no time.</p>
+<pre><code class="language-bash">dart run varia_cli:varia check                          # compara com o último commit (HEAD)
+dart run varia_cli:varia check --base origin/main       # no CI: compara com a branch alvo do PR
+dart run varia_cli:varia check --allow checkout@v1      # aceita edição (hotfix)
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Opção</th>
+<th>Padrão</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--base &lt;ref&gt;</code></td>
+<td><code>HEAD</code></td>
+<td>Com o que comparar (inclui mudanças ainda não commitadas)</td>
+</tr>
+<tr>
+<td><code>--allow &lt;feature@id&gt;</code></td>
+<td>-</td>
+<td>Aceita a edição de uma versão publicada. Pode repetir. Também lido de <code>VARIA_ALLOW=checkout@v1,pix@v1</code></td>
+</tr>
+<tr>
+<td><code>--allow path:&lt;padrão&gt;</code></td>
+<td>-</td>
+<td>Aceita a edição em caminhos protegidos, ex.: <code>path:lib/core/api.dart</code> ou <code>path:lib/core/**</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="o-que-é-verificado">O que é verificado</h3>
+<p>O estado &quot;publicado&quot; é lido do <code>--base</code>: quais versões tinham status diferente de <code>dev</code>, ou estavam fixadas em ambiente protegido, <strong>antes</strong> da sua mudança.</p>
+<table>
+<thead>
+<tr>
+<th>Mudança numa versão publicada</th>
+<th>Resultado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Editar o código da classe ou do arquivo dela</td>
+<td>✗ falha</td>
+</tr>
+<tr>
+<td>Editar outro arquivo dentro da pasta dela (<code>v1/widgets/...</code>)</td>
+<td>✗ falha</td>
+</tr>
+<tr>
+<td>Mudar só a anotação (ex.: <code>status: live</code> → <code>deprecated</code>)</td>
+<td>✓ permitido</td>
+</tr>
+<tr>
+<td>Adicionar arquivo novo na pasta dela</td>
+<td>✓ permitido</td>
+</tr>
+<tr>
+<td>Apagar uma versão <code>live</code>/<code>rollout</code></td>
+<td>✗ falha (precisa ser <code>deprecated</code> antes)</td>
+</tr>
+<tr>
+<td>Apagar uma versão <code>deprecated</code> ainda fixada em algum ambiente</td>
+<td>✗ falha</td>
+</tr>
+<tr>
+<td>Apagar uma versão que outra ainda importa (ex.: v2 importa <code>../v1/...</code>)</td>
+<td>✗ falha (faça <code>fork</code> antes)</td>
+</tr>
+<tr>
+<td>Apagar uma versão <code>deprecated</code>, não fixada e não importada</td>
+<td>✓ permitido</td>
+</tr>
+<tr>
+<td>Qualquer mudança em versão <code>dev</code> ou fora das pastas de variante</td>
+<td>✓ não é verificado (a não ser que esteja em <code>protected_paths</code>)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="código-compartilhado-protected_paths">Código compartilhado: <code>protected_paths</code></h3>
+<p>Versões publicadas costumam depender de código compartilhado (models, cliente
+de API, design system). Mudar esse código muda as versões também, então dá
+para protegê-lo no <code>varia.yaml</code>:</p>
+<pre><code class="language-yaml">protected_paths: [lib/core/**, lib/models/**]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Mudança em <code>protected_paths</code></th>
+<th>Resultado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Editar ou apagar um arquivo</td>
+<td>✗ <code>protected path edited</code> / <code>removed</code></td>
+</tr>
+<tr>
+<td>Adicionar um arquivo novo</td>
+<td>✓</td>
+</tr>
+<tr>
+<td><code>--allow path:lib/core/api.dart</code> (ou um padrão)</td>
+<td>✓ registrado como permitido</td>
+</tr>
+</tbody>
+</table>
+<pre><code>✗ lib/core/api.dart: protected path edited (protected_paths: lib/core/**)
+    lib/core/api.dart
+</code></pre>
+<h3 id="constantes-nas-anotações">Constantes nas anotações</h3>
+<p>O <code>check</code> lê as versões da revisão base. Ids e flags escritos com constantes
+(<code>@Variant(kV2, flag: Flags.v2)</code>) são resolvidos pelo <code>lib/varia.manifest.json</code>,
+que o <code>build_runner</code> gera ao lado do <code>lib/varia.g.dart</code>: <strong>commite os dois</strong>.
+Um manifesto que não corresponde mais às fontes é ignorado, e as versões com id
+em constante deixam de ser verificadas.</p>
+<p>Exemplo de falha:</p>
+<pre><code>✗ checkout@v1: edited in place (live)
+    lib/features/checkout/v1/checkout_v1.dart
+
+Shipped variants are immutable: users are running them.
+Create a new variant and make the change there:
+    varia variant checkout --from v1
+Fixing a bug in shipped code (hotfix)? Re-run with
+    --allow checkout@v1
+and explain why in the pull request.
+</code></pre>
+<p>Sai com código <code>1</code> quando falha. Precisa de git, e no CI precisa do histórico (<code>fetch-depth: 0</code>).</p>
+<h3 id="no-github-actions">No GitHub Actions</h3>
+<pre><code class="language-yaml">- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- run: dart run varia_cli:varia check --base origin/${{ github.base_ref }}
+</code></pre>
+<hr />
+<h2 id="cleanup">cleanup</h2>
+<p>Mostra o que pode ser apagado e o que já pode ser marcado como <code>deprecated</code>. Não apaga nada, só informa.</p>
+<pre><code class="language-bash">dart run varia_cli:varia cleanup
+</code></pre>
+<p>Exemplo:</p>
+<pre><code>delete    checkout@v1  remove lib/features/checkout/v1
+blocked   pix@v1       still pinned in stg
+blocked   banner@v2    imported by lib/features/banner/v3/banner_v3.dart ; absorb with varia fork
+deprecate shipping@v1  prd pins a newer variant; set status: VariantStatus.deprecated
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Linha</th>
+<th>Significa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>delete</code></td>
+<td>Versão <code>deprecated</code>, não fixada, não é padrão e ninguém importa: pode apagar a pasta</td>
+</tr>
+<tr>
+<td><code>blocked</code></td>
+<td>Versão <code>deprecated</code> que ainda não pode sair, com o motivo (fixada, é padrão ou é importada)</td>
+</tr>
+<tr>
+<td><code>deprecate</code></td>
+<td>Versão publicada que nenhum ambiente protegido usa mais, porque todos fixam uma versão mais nova: pode virar <code>deprecated</code></td>
+</tr>
+</tbody>
+</table>
+<p>Sem nada a fazer: <code>✓ Nothing to clean up.</code></p>
+<hr />
+<h2 id="report">report</h2>
+<p>Gera uma página HTML com o que roda onde: para cada feature, uma tabela
+<strong>ambiente × versão do app</strong>.</p>
+<pre><code class="language-bash">dart run varia_cli:varia report [opções]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Opção</th>
+<th>Padrão</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--out &lt;arquivo&gt;</code></td>
+<td><code>varia-report.html</code></td>
+<td>Onde salvar</td>
+</tr>
+<tr>
+<td><code>--versions 4.1.0,4.2.0</code></td>
+<td>as versões que aparecem em <code>minAppVersion</code>/<code>maxAppVersion</code>, mais uma abaixo da menor</td>
+<td>Colunas de versão do app</td>
+</tr>
+</tbody>
+</table>
+<p>Cada célula mostra a versão escolhida e o motivo (<code>pinned</code>, <code>flag</code>,
+<code>default</code>, <code>turned off</code>, <code>nothing on</code>), calculados com a mesma lógica que o
+app usa: pins, flags dos arquivos de ambiente, faixa de versão do app e
+<code>requires</code>. Passando o mouse, aparece o trace completo.</p>
+<p>Flags remotas não são conhecidas fora do app, então o relatório lista, abaixo
+de cada tabela, quais flags podem mudar aquela feature.</p>
+<p>No GitHub Actions, para publicar como artefato:</p>
+<pre><code class="language-yaml">- run: dart run varia_cli:varia report
+- uses: actions/upload-artifact@v4
+  with:
+    name: varia-report
+    path: varia-report.html
+</code></pre>
+<hr />
+<h2 id="fluxo-completo-de-uma-mudança">Fluxo completo de uma mudança</h2>
+<pre><code class="language-bash">dart run varia_cli:varia variant checkout --from v1         # 1. cria v2
+dart run varia_cli:varia fork lib/features/checkout/v1/widgets/summary.dart  # 2. copia o que vai mudar
+# 3. edita os arquivos da v2
+dart run build_runner build                                  # 4. registra
+dart run varia_cli:varia check                               # 5. confere antes do commit
+# 6. PR → CI roda check --base origin/main
+# 7. liga a flag checkout_v2 aos poucos; v2 vira rollout → live; prd fixa v2
+# 8. v1 vira deprecated
+dart run varia_cli:varia cleanup                             # 9. mostra quando a v1 pode sair
+</code></pre>
+</article>
+</main>
+</div>
+</body>
+</html>

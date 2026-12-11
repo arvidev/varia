@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the contract changes · Varia</title>
+<meta name="description" content="The contract is what the rest of the app depends on. Picture a payment controller used by screens v1 to v5:">
+<link rel="canonical" href="https://varia.arvidev.com/docs/contract/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/contract/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/contract/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="when-the-contract-changes">When the contract changes</h1>
+<p>The contract is what the rest of the app depends on. Picture a payment
+controller used by screens v1 to v5:</p>
+<pre><code class="language-dart">@Feature('payment_controller')
+abstract class PaymentController {
+  Future&lt;void&gt; pay(Order order);
+}
+</code></pre>
+<p>If the contract <strong>breaks</strong>, screens v1 to v5 stop compiling. So the contract
+also changes only by addition. Three cases:</p>
+<h2 id="case-1-the-contract-gains-something">Case 1: the contract gains something</h2>
+<p>You need a new method, <code>applyCoupon</code>. Add it <strong>with a default body</strong>:</p>
+<pre><code class="language-dart">@Feature('payment_controller')
+abstract class PaymentController {
+  Future&lt;void&gt; pay(Order order);
+
+  // New. Older versions use this default and stay untouched.
+  Future&lt;void&gt; applyCoupon(String coupon) async {}
+}
+</code></pre>
+<pre><code class="language-dart">@Variant('v3', flag: 'payment_controller_v3')
+class PaymentControllerV3 extends PaymentController {
+  @override
+  Future&lt;void&gt; pay(Order order) async { ... }
+
+  @override
+  Future&lt;void&gt; applyCoupon(String coupon) async { ... }  // only v3 implements it
+}
+</code></pre>
+<p>v1 and v2 keep compiling without edits and <code>varia check</code> stays green. This
+works because versions use <strong><code>extends</code></strong>: with <code>implements</code> Dart doesn't
+inherit method bodies and you would have to edit every version. That's why
+Varia's convention is <code>abstract class</code> + <code>extends</code>.</p>
+<h2 id="case-2-the-contract-changes-incompatibly">Case 2: the contract changes incompatibly</h2>
+<p><code>pay(Order)</code> must become <code>pay(Order, Coupon?)</code>, or a method must go. That
+would break its users, so a <strong>new contract</strong> is born, i.e. a <strong>new feature</strong>,
+and the old one stays intact:</p>
+<pre><code>controllers/payment/              old contract (used by screens v1–v5)
+  payment_controller.dart           @Feature('payment_controller')
+  v1/  v2/
+controllers/payment_2/            new contract
+  payment_controller_2.dart         @Feature('payment_controller_2')
+  v1/payment_controller_2_v1.dart
+</code></pre>
+<pre><code class="language-dart">@Feature('payment_controller_2')
+abstract class PaymentController2 {
+  Future&lt;void&gt; pay(Order order, Coupon? coupon);
+}
+</code></pre>
+<p>The new screen (v6) uses the new contract; older screens keep the old one:</p>
+<pre><code class="language-dart">// inside screen v6
+late final controller = context.createFeature&lt;PaymentController2&gt;();
+</code></pre>
+<p>When screens v1–v5 are deleted (step 11), the old contract and its versions
+go too.</p>
+<h2 id="case-3-the-new-piece-serves-only-one-version">Case 3: the new piece serves only one version</h2>
+<p>If the new controller only exists for screen v6, it <strong>doesn't need to be a
+feature</strong>. It lives inside v6's folder as a plain class, without a contract or
+annotation:</p>
+<pre><code>screens/payment/v6/
+  payment_v6.dart                @Variant('v6')
+  payment_controller.dart        plain class, used only by v6
+</code></pre>
+<p>Screen and controller changed together, so they form a single version. If the
+controller ever needs to vary on its own, then it becomes a feature.</p>
+<h2 id="summary">Summary</h2>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Add a method or field</td>
+<td>Add it to the contract with a default body</td>
+</tr>
+<tr>
+<td>Change a signature or remove something</td>
+<td>New contract (new feature); the old one stays until the versions using it are gone</td>
+</tr>
+<tr>
+<td>The new piece serves only one version of another feature</td>
+<td>Put it inside that version's folder, no contract</td>
+</tr>
+</tbody>
+</table>
+<hr />
+</article>
+</main>
+</div>
+</body>
+</html>

@@ -8,6 +8,7 @@ import 'src/commands/check.dart';
 import 'src/commands/cleanup.dart';
 import 'src/commands/fork.dart';
 import 'src/commands/init.dart';
+import 'src/commands/mcp.dart';
 import 'src/commands/rename.dart';
 import 'src/commands/report.dart';
 import 'src/commands/status.dart';
@@ -17,6 +18,7 @@ export 'src/commands/check.dart' show checkShippedVariants, CheckResult;
 export 'src/commands/cleanup.dart' show cleanupReport, CleanupKind;
 export 'src/commands/fork.dart' show forkFile, importersOf;
 export 'src/imports.dart';
+export 'src/commands/mcp.dart' show runMcp;
 export 'src/commands/variant.dart' show nextId, renameWithId, rewriteVariantSource;
 export 'src/project.dart';
 export 'src/source_scanner.dart';
@@ -31,7 +33,8 @@ Future<int> runVaria(List<String> args, {StringSink? out, String? root}) async {
     ..addCommand(RenameCommand())
     ..addCommand(CheckCommand())
     ..addCommand(CleanupCommand())
-    ..addCommand(ReportCommand());
+    ..addCommand(ReportCommand())
+    ..addCommand(McpCommand());
   try {
     return await runner.run(args) ?? 0;
   } on UsageException catch (e) {

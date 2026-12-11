@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Versões com dependências (repositórios, services, controllers) · Varia</title>
+<meta name="description" content="Se o construtor da versão recebe parâmetros, o Varia os pega do seu DI:">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/guides/dependencies/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/guides/dependencies/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/guides/dependencies/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="versões-com-dependências-repositórios-services-controllers">Versões com dependências (repositórios, services, controllers)</h1>
+<p>Se o construtor da versão recebe parâmetros, o Varia os pega do seu DI:</p>
+<pre><code class="language-dart">@Variant('v2', flag: 'frete_v2')
+class FreteV2 extends RegraFrete {
+  FreteV2(this.api);   // a api vem do get_it
+  final FreteApi api;
+}
+
+Varia(..., locator: GetIt.I.get);   // ou Modular.get
+</code></pre>
+<p>Para controllers, que precisam de uma instância nova a cada tela, use
+<code>varia.create&lt;T&gt;()</code> ou <code>context.createFeature&lt;T&gt;()</code> no <code>initState</code>.</p>
+</article>
+</main>
+</div>
+</body>
+</html>
