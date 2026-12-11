@@ -1,7 +1,7 @@
 name: varia_flutter
 description: >-
   Flutter bindings for Varia: VariaScope, context.feature, FeatureBuilder, an in-app debug panel and live app state for editors.
-version: 0.0.5
+version: 0.0.6
 repository: https://github.com/arvidev/varia/tree/main/packages/varia_flutter
 issue_tracker: https://github.com/arvidev/varia/issues
 topics:
@@ -19,8 +19,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  varia: ^0.0.5
+  varia: ^0.0.6
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Apps on Flutter 3.47+ may use it instead of package:flutter/material.dart.
+  material_ui: ^1.11.1

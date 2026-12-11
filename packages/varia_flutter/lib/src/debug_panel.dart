@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:varia/varia.dart';
 
+import 'material_scope.dart';
 import 'scope.dart';
 
 /// In-app panel for QA and developers: see which variant of every feature is
@@ -17,7 +18,10 @@ class VariaDebugPanel extends StatelessWidget {
   final VoidCallback? onClose;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      VariaMaterialScope(child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final varia = VariaScope.of(context);
     final overrides = varia.overrides;
     final overrideCount = overrides.variants.length + overrides.flags.length;
@@ -55,7 +59,8 @@ class VariaDebugPanel extends StatelessWidget {
             _FeatureTile(varia: varia, feature: feature),
           if (varia.allFlags.isNotEmpty) ...[
             const _SectionTitle('Flags'),
-            for (final flag in varia.allFlags) _FlagTile(varia: varia, flag: flag),
+            for (final flag in varia.allFlags)
+              _FlagTile(varia: varia, flag: flag),
           ],
         ],
       ),
@@ -130,7 +135,8 @@ class _FeatureTile extends StatelessWidget {
       ),
       leading: Icon(
         resolution.isOff ? Icons.toggle_off_outlined : Icons.toggle_on,
-        color: resolution.isOff ? theme.disabledColor : theme.colorScheme.primary,
+        color:
+            resolution.isOff ? theme.disabledColor : theme.colorScheme.primary,
       ),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
@@ -157,12 +163,14 @@ class _FeatureTile extends StatelessWidget {
           Text('• $step', style: theme.textTheme.bodySmall),
         // Who to ask about the active variant.
         if (feature.variant(active) case final variant?)
-          if ((variant.owner ?? feature.owner) != null || variant.ticket != null)
+          if ((variant.owner ?? feature.owner) != null ||
+              variant.ticket != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 [
-                  if ((variant.owner ?? feature.owner) case final owner?) 'owner $owner',
+                  if ((variant.owner ?? feature.owner) case final owner?)
+                    'owner $owner',
                   if (variant.ticket case final ticket?) ticket,
                 ].join(' · '),
                 style: theme.textTheme.bodySmall,

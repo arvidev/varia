@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## 0.0.6 (2026-12-11)
+
+### Fixed
+- `varia_flutter`: o painel de debug (`VariaDebugOverlay`, `VariaDebugPanel`) quebrava com "No MaterialLocalizations found" em apps que usam `package:material_ui` (Flutter 3.47+). O pacote usa `package:flutter/material.dart`, outra biblioteca com outros tipos; agora o painel traz as próprias localizações e tema quando os do app não servem. Apps com `package:flutter/material.dart` não mudam.
+
 ## 0.0.5 (2026-12-11)
 
 ### Added

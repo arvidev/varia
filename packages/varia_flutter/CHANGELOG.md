@@ -1,3 +1,7 @@
+## 0.0.6
+
+- Fix: the debug panel threw "No MaterialLocalizations found" in apps that use `package:material_ui` (Flutter 3.47+). It now brings its own Material localizations and theme when the app's are of the other Material library.
+
 ## 0.0.5
 
 - The debug panel shows the owner and ticket of the active variant; `ext.varia.getState` gives `owner` and `ticket`.

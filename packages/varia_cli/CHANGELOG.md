@@ -1,3 +1,7 @@
+## 0.0.6
+
+- Released with varia_flutter 0.0.6 (debug panel fix for apps on `package:material_ui`). No changes.
+
 ## 0.0.5
 
 - Auto variant: `varia fix` moves edits of shipped variants into a variant in dev on top of the newest shipped one (one per branch). When only methods changed, the new variant overrides them; otherwise it is a copy. Shipped files go back to the base, the flag is turned on in dev, build_runner runs. `--dry-run`, `--json`, `--no-build`.

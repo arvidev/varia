@@ -3,7 +3,7 @@
 ```yaml
 # analysis_options.yaml (root of the app)
 plugins:
-  varia_lints: ^0.0.5
+  varia_lints: ^0.0.6
 ```
 
 ```dart

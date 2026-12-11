@@ -2,7 +2,7 @@
 // Do not edit.
 
 /// The version of varia_cli.
-const packageVersion = '0.0.5';
+const packageVersion = '0.0.6';
 
 /// The pages `varia_docs` searches, by path.
 const docsPages = <String, String>{
@@ -671,7 +671,7 @@ Add to the app's **root** `analysis_options.yaml`:
 
 ```yaml
 plugins:
-  varia_lints: ^0.0.5
+  varia_lints: ^0.0.6
 ```
 
 Restart the analyzer (VS Code: **Dart: Restart Analysis Server**). Warnings
@@ -689,7 +689,7 @@ To turn on the opt-in one:
 ```yaml
 plugins:
   varia_lints:
-    version: ^0.0.5
+    version: ^0.0.6
     diagnostics:
       varia_prefer_extends: true
 ```
@@ -932,7 +932,7 @@ package. The pub.dev page of each package and the docs `varia mcp` serves are
 generated from this README, `docs/` and `skills/` by `dart run
 tool/sync_readmes.dart`; the site (`website/`) by `dart run
 tool/build_site.dart`. Always edit the source. A new
-version ships with `tool/release.sh 0.0.5`, after setting the version in the
+version ships with `tool/release.sh 0.0.6`, after setting the version in the
 packages' `pubspec.yaml` and `CHANGELOG.md`.
 
 ### Why this exists
@@ -1604,7 +1604,7 @@ It reads every `@Feature` and `@Variant` in your package and writes
 ```yaml
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.5
+  varia_generator: ^0.0.6
 ```
 
 ```bash
@@ -1657,10 +1657,10 @@ belong to the feature of that one.
 ```yaml
 # pubspec.yaml
 dependencies:
-  varia_flutter: ^0.0.5
+  varia_flutter: ^0.0.6
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.5
+  varia_generator: ^0.0.6
 ```
 
 ```dart
@@ -1712,7 +1712,7 @@ variants.
 # analysis_options.yaml at the root of your app
 plugins:
   varia_lints:
-    version: ^0.0.5
+    version: ^0.0.6
     diagnostics:
       varia_prefer_extends: true   # optional
 ```
@@ -1739,7 +1739,7 @@ server after changing the `plugins` section.
 ```yaml
 # analysis_options.yaml (root of the app)
 plugins:
-  varia_lints: ^0.0.5
+  varia_lints: ^0.0.6
 ```
 
 ```dart

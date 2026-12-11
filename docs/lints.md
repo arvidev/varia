@@ -10,7 +10,7 @@ variants.
 # analysis_options.yaml at the root of your app
 plugins:
   varia_lints:
-    version: ^0.0.5
+    version: ^0.0.6
     diagnostics:
       varia_prefer_extends: true   # optional
 ```
@@ -37,7 +37,7 @@ server after changing the `plugins` section.
 ```yaml
 # analysis_options.yaml (root of the app)
 plugins:
-  varia_lints: ^0.0.5
+  varia_lints: ^0.0.6
 ```
 
 ```dart

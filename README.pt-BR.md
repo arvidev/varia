@@ -679,7 +679,7 @@ Acrescente ao `analysis_options.yaml` **da raiz** do app:
 
 ```yaml
 plugins:
-  varia_lints: ^0.0.5
+  varia_lints: ^0.0.6
 ```
 
 Reinicie o analisador (no VS Code: **Dart: Restart Analysis Server**). Os
@@ -697,7 +697,7 @@ Para ligar a opcional:
 ```yaml
 plugins:
   varia_lints:
-    version: ^0.0.5
+    version: ^0.0.6
     diagnostics:
       varia_prefer_extends: true
 ```
@@ -943,7 +943,7 @@ página de cada pacote no pub.dev e a documentação que o `varia mcp` serve sã
 geradas a partir do README em inglês, de `docs/` e de `skills/` por `dart run
 tool/sync_readmes.dart`; o site (`website/`) por `dart run
 tool/build_site.dart`. Edite sempre a fonte. Uma
-versão nova sai com `tool/release.sh 0.0.5`, depois de ajustar a versão nos
+versão nova sai com `tool/release.sh 0.0.6`, depois de ajustar a versão nos
 `pubspec.yaml` e nos `CHANGELOG.md` dos pacotes.
 
 ### Por que isso existe

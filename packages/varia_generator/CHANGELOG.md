@@ -1,3 +1,7 @@
+## 0.0.6
+
+- Released with varia_flutter 0.0.6 (debug panel fix for apps on `package:material_ui`). No changes.
+
 ## 0.0.5
 
 - Release builds leave out variants still in `dev` and `deprecated` variants that are not the default (a constant `if` the compiler removes). `--dart-define=VARIA_INCLUDE_DEV=true` / `VARIA_INCLUDE_RETIRED=true` keep them; `release_filter: false` in build.yaml turns it off.

@@ -9,7 +9,7 @@ Ele lê todo `@Feature` e `@Variant` do seu pacote e escreve
 ```yaml
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.5
+  varia_generator: ^0.0.6
 ```
 
 ```bash
@@ -62,10 +62,10 @@ pertencem à feature dela.
 ```yaml
 # pubspec.yaml
 dependencies:
-  varia_flutter: ^0.0.5
+  varia_flutter: ^0.0.6
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.5
+  varia_generator: ^0.0.6
 ```
 
 ```dart
