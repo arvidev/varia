@@ -330,8 +330,14 @@ Se alguém editar a v1, que já está publicada, o check falha e diz o que fazer
     lib/features/welcome/v1/welcome_v1.dart
 
 Shipped variants are immutable: users are running them.
-Create a new variant and make the change there:
+Move the edit into a new variant automatically:
+    varia fix
+or create one and make the change there:
     varia variant welcome --from v1
+A fix of the shipped code itself (hotfix)? Write
+    // varia: hotfix <why>
+above each edited member, or re-run with
+    --hotfix welcome@v1
 ```
 
 Coloque no CI para rodar em todo PR (GitHub Actions):
@@ -340,11 +346,14 @@ Coloque no CI para rodar em todo PR (GitHub Actions):
 - uses: actions/checkout@v4
   with:
     fetch-depth: 0
-- run: dart run varia_cli:varia check --base origin/${{ github.base_ref }}
+- run: dart run varia_cli:varia check --pr
 ```
 
-Bug urgente em código publicado? `--allow welcome@v1` aceita a edição; explique
-o motivo no PR.
+O `--pr` faz fetch do `base_branch` do `varia.yaml` (`main`) e compara com o
+ponto de onde o pull request saiu. Bug urgente em código publicado? Um
+comentário `// varia: hotfix <motivo>` acima do membro editado o torna um
+hotfix que o `check` aceita, mostrando quais versões ele alcança. Cada caso
+está nas [regras de edição](docs/rules.pt-BR.md).
 
 O código compartilhado do qual as versões dependem (models, cliente de API,
 design system) também pode ser protegido, no `varia.yaml`:
@@ -670,7 +679,7 @@ Acrescente ao `analysis_options.yaml` **da raiz** do app:
 
 ```yaml
 plugins:
-  varia_lints: ^0.0.4
+  varia_lints: ^0.0.5
 ```
 
 Reinicie o analisador (no VS Code: **Dart: Restart Analysis Server**). Os
@@ -688,7 +697,7 @@ Para ligar a opcional:
 ```yaml
 plugins:
   varia_lints:
-    version: ^0.0.4
+    version: ^0.0.5
     diagnostics:
       varia_prefer_extends: true
 ```
@@ -730,7 +739,147 @@ O comando renomeia de uma vez a pasta, os arquivos, a classe (`CheckoutV3` →
 `CheckoutV4`), o id na anotação, a flag (`checkout_v3` → `checkout_v4`), os
 imports que apontavam para ela e os arquivos de ambiente. As duas versões são
 irmãs: a v4 não fica "em cima" da v3. Só funciona em versões `dev`, porque
-versão publicada já tem usuários dependendo do id e da flag.
+versão publicada já tem usuários dependendo do id e da flag. O `varia check`
+percebe o choque (ele compara versões novas com a `main` como está agora), e o
+`varia fix --pr` faz o rename por você.
+
+### Auto variant: edite e deixe o Varia criar a versão
+
+Editar o arquivo publicado é o que todo mundo faz primeiro. O **auto variant**
+transforma essa edição numa versão nova em vez de um erro:
+
+```bash
+dart run varia_cli:varia fix
+```
+
+```
+created lib/features/welcome/v2/welcome_v2.dart
+welcome@v2 overrides build (from v1) on top of v1
+restored lib/features/welcome/v1/welcome_v1.dart
+moved the edits of welcome@v1 into welcome@v2 (new)
+turned on "welcome_v2" in varia/environments/dev.yaml
+```
+
+- **A v1 volta a ser como foi publicada** e a edição vai para a v2, atrás da
+  flag dela, que é ligada em dev para você ver a mudança na hora.
+- **Quando só métodos mudaram**, a v2 estende a v1 e sobrescreve só esses: a
+  versão nova é a mudança e nada mais. Senão (mudou um campo, o construtor ou
+  algo privado do arquivo) a v2 é uma cópia da v1 com a edição, e outros
+  arquivos editados da v1 são copiados para a v2 (como o `fork` faz).
+- **Em cima da mais nova.** Edite qualquer versão, até a v1: a mudança vai
+  para uma versão nova em cima da mais nova publicada, então nada do que a v2
+  e a v3 mudaram se perde.
+- **Hotfix ou versão nova?** Editar uma versão antiga que versões mais novas
+  também rodam (a v3 herda aquele método da v1) é uma correção para todas ou
+  uma versão nova. Só você sabe, então o `varia fix` pergunta: no terminal,
+  num quick pick no VS Code, ou por um comentário que você escreve acima do
+  membro, `// varia: hotfix <motivo>` ou `// varia: new`.
+- **Uma versão por pull request.** A comparação parte de onde o branch saiu da
+  `main` (`base_branch` no `varia.yaml`). A primeira edição cria a v2; as
+  seguintes no mesmo branch vão para essa mesma v2, não para v3, v4… Se a v2 já
+  mudou o mesmo método, ele para e diz para editar a v2.
+- Depois, `varia flatten welcome v2` transforma uma versão feita de
+  sobrescritas numa cópia completa, para a v1 poder ser apagada. O `check`
+  aceita mesmo com a v2 já publicada, porque o código é o mesmo.
+
+O que acontece em cada caso (um método que chama `super`, o contrato, duas
+versões editadas no mesmo pull request, uma versão deprecated…) está nas
+[regras de edição](docs/rules.pt-BR.md). A extensão do VS Code tem isso no
+painel (ícone de varinha), e agentes de IA recebem como `varia_fix` pelo
+`varia mcp`.
+
+### Ordem dos comandos enquanto trabalha
+
+O `varia fix` roda em três momentos, cada um um comando que dá para
+automatizar:
+
+| Quando | Comando | O que faz |
+|---|---|---|
+| Começando uma mudança | `varia status`, depois `varia variant <feature>` | Ver o que está publicado; criar a próxima versão à mão, se preferir. |
+| Trazendo código para o Varia | `varia feature <arquivo> <Classe>` ou `varia adopt …` | Uma classe comum vira feature (v1) ou variante. |
+| Enquanto trabalha | `varia fix` | Move edições de código publicado para uma versão nova. Rode quando quiser (ou ligue a uma task do editor); `--dry-run` antes, se quiser. |
+| Em cada commit | `varia fix --commit` | O hook de pre-commit do `varia init --hooks`: só arquivos em stage, faz stage do que moveu e para o commit para você revisar. |
+| Antes do pull request | `varia fix --pr` | Faz fetch da `main`, renumera uma versão que outro branch levou antes e move o que faltar. |
+| No CI | `varia check --pr` | A barreira: falha, nunca grava. |
+| Depois do merge | `dart run build_runner build`, `varia status` | O registro e o que vai para produção. |
+| Quando uma versão termina | `varia flatten`, `varia cleanup` | Deixá-la independente; achar o que pode ser apagado. |
+
+Um dia normal: `varia init --hooks` uma vez, depois edite à vontade; o hook
+move o que precisa a cada commit, o `varia fix --pr` roda antes de abrir o
+pull request, e o CI roda `varia check --pr`.
+
+### Dono, ticket e validade
+
+Opcionais, na feature e em cada versão:
+
+```dart
+@Feature('checkout', owner: 'pagamentos')
+abstract class Checkout { ... }
+
+@Variant('v3', flag: 'checkout_v3', ticket: 'PAY-123', created: '2026-12-11')
+class CheckoutV3 extends Checkout { ... }
+```
+
+```yaml
+# varia.yaml
+default_lifetime: 90d          # 90 dias depois de criada, a versão deve ser a padrão ou sair
+expired: warn                  # ou fail: o varia check falha no CI
+ticket_url: https://empresa.atlassian.net/browse/{ticket}
+```
+
+- O `varia variant` e o auto variant preenchem o `created` e tiram o `ticket`
+  do nome do branch (`feature/PAY-123-novo-checkout`).
+- Sem `created`, vale a data do primeiro commit do arquivo.
+  `expires: '2027-03-01'` numa versão substitui o `default_lifetime`.
+- O `status`, o `report`, a extensão do VS Code, o painel de debug e o
+  `varia mcp` mostram o dono, o ticket (como link) e a validade. O `check`
+  avisa sobre versões vencidas (ainda em dev ou rollout, ou live sem ser a
+  padrão), ou falha com `expired: fail`.
+
+### O que vai no build de release
+
+O build de release deixa de fora as versões ainda em `dev` e as `deprecated`
+que não são a padrão: código inacabado e aposentado não vai no binário, então
+nenhuma flag liga isso por engano. Builds de debug e profile levam tudo.
+
+- Para testar uma versão dev num build de release (TestFlight, teste
+  interno), use `--dart-define=VARIA_INCLUDE_DEV=true`
+  (`VARIA_INCLUDE_RETIRED=true` mantém as deprecated).
+- O `check` falha quando um ambiente protegido fixa uma versão que o release
+  deixa de fora, e o `status` avisa quando a padrão de uma feature ainda é dev
+  (ela fica desligada no release até ser publicada).
+- Para manter todas as versões: `release_filter: false` no `build.yaml` do app:
+
+  ```yaml
+  targets:
+    $default:
+      builders:
+        varia_generator:registry:
+          options:
+            release_filter: false
+  ```
+
+### Transformar uma classe existente em feature
+
+Código escrito antes do Varia vira feature num passo:
+
+```bash
+dart run varia_cli:varia feature lib/services/payment_service.dart PaymentService --live
+```
+
+- O arquivo mantém o nome da classe como **contrato** (uma classe abstrata com
+  os membros públicos), então toda anotação de tipo do app continua valendo.
+- O código vai, sem mudar, para `payment_service/v1/payment_service_v1.dart`
+  como `PaymentServiceV1` (`--live` quando já roda em produção). Funções
+  privadas usadas só por ela vão junto; membros estáticos ficam no contrato.
+- Os lugares que criavam `PaymentService(...)` passam a criar
+  `PaymentServiceV1(...)`, então o app faz a mesma coisa; o `varia_lints`
+  marca cada um, e a correção rápida dele pede a feature ao Varia.
+
+Uma classe que já implementa o contrato vira versão com `varia adopt
+lib/fake_payment.dart FakePayment --feature payment_service`. No VS Code:
+botão direito na classe, **Varia: Turn Class into Feature…** ou **Turn Class
+into Variant…**.
 
 ### Agentes de IA (MCP)
 
@@ -738,16 +887,20 @@ versão publicada já tem usuários dependendo do id e da flag.
 Copilot, Codex...) as ferramentas do Varia. O agente vê quais versões já foram
 publicadas, cria a próxima em vez de editá-las (`varia_variant`,
 `varia_fork`), roda a mesma verificação do CI (`varia_check`), busca neste
-guia e troca versões e flags no app rodando. Instale o comando e registre no
-agente:
-
-```bash
-dart pub global activate varia_cli
-```
+guia e troca versões e flags no app rodando. Registre na configuração MCP da
+raiz do app (`.mcp.json`, `.cursor/mcp.json`); ele roda o `varia_cli` do
+projeto, instalado no passo 1:
 
 ```json
-{"mcpServers": {"varia": {"command": "varia", "args": ["mcp", "--project", "/caminho/do/app"]}}}
+{"mcpServers": {"varia": {"command": "dart", "args": ["run", "varia_cli:varia", "mcp"]}}}
 ```
+
+Para uma configuração global, ou um app numa subpasta do repositório, use o
+comando instalado (`dart pub global activate varia_cli`):
+`{"command": "varia", "args": ["mcp", "--project", "/caminho/do/app"]}`. A
+configuração de cada agente (Claude Code, Claude Desktop, VS Code, Cursor,
+Gemini CLI, Antigravity, Codex, JetBrains, Zed, Windsurf) está na
+[referência do servidor MCP](docs/mcp.pt-BR.md#registrar).
 
 `varia init --skills` também escreve uma skill que ensina agentes a mudar o
 código adicionando. Todas as ferramentas: [referência do servidor MCP](docs/mcp.pt-BR.md).
@@ -763,6 +916,8 @@ get_it. Rode com `flutter run` dentro de `example/`.
 ## Referências
 
 - **[Comandos do CLI](docs/cli.pt-BR.md)**: cada comando, opções e regras do `check`.
+- **[Regras de edição](docs/rules.pt-BR.md)**: o que acontece com cada mudança
+  em código publicado e o que você pode escolher.
 - **[Anotações e API](docs/referencia.pt-BR.md)**: todos os parâmetros de
   `@Feature`, `@Variant`, `Varia`, do arquivo de ambiente, dos widgets e dos
   provedores de flag.
@@ -777,7 +932,7 @@ get_it. Rode com `flutter run` dentro de `example/`.
 | `varia` | Núcleo em Dart puro: anotações e decisão de qual versão roda. Já vem dentro do `varia_flutter`. |
 | `varia_flutter` | `VariaScope`, `context.feature<T>()`, `FeatureBuilder`, painel de debug. |
 | `varia_generator` | Gera `lib/varia.g.dart` a partir das anotações. |
-| `varia_cli` | Comando `varia`: `init`, `status`, `variant`, `fork`, `rename`, `check`, `cleanup`, `report`, `mcp`. |
+| `varia_cli` | Comando `varia`: `init`, `status`, `variant`, `feature`, `adopt`, `fork`, `flatten`, `rename`, `fix`, `check`, `cleanup`, `report`, `mcp`. |
 | `varia_lints` | Plugin do analyzer: avisos no editor. |
 | `vscode/` | Extensão do VS Code (`arvidev.varia`): features, criação de versões e o app rodando. |
 
@@ -788,7 +943,7 @@ página de cada pacote no pub.dev e a documentação que o `varia mcp` serve sã
 geradas a partir do README em inglês, de `docs/` e de `skills/` por `dart run
 tool/sync_readmes.dart`; o site (`website/`) por `dart run
 tool/build_site.dart`. Edite sempre a fonte. Uma
-versão nova sai com `tool/release.sh 0.0.4`, depois de ajustar a versão nos
+versão nova sai com `tool/release.sh 0.0.5`, depois de ajustar a versão nos
 `pubspec.yaml` e nos `CHANGELOG.md` dos pacotes.
 
 ### Por que isso existe

@@ -78,8 +78,8 @@ context.feature&lt;Welcome&gt;().build(context);
 </div>
 <h2>For AI agents too</h2>
 <p class="section-lead">Register <code>varia mcp</code> in Claude Code, Cursor, Copilot or Codex: the agent sees which versions are shipped, creates the next one, runs the same check as CI and switches versions in the running app.</p>
-<pre><code class="language-json">
-{&quot;mcpServers&quot;: {&quot;varia&quot;: {&quot;command&quot;: &quot;varia&quot;, &quot;args&quot;: [&quot;mcp&quot;, &quot;--project&quot;, &quot;/path/to/app&quot;]}}}
+<pre data-label=".mcp.json · root of the app"><code class="language-json">
+{&quot;mcpServers&quot;: {&quot;varia&quot;: {&quot;command&quot;: &quot;dart&quot;, &quot;args&quot;: [&quot;run&quot;, &quot;varia_cli:varia&quot;, &quot;mcp&quot;]}}}
 </code></pre>
 </main>
 </body>

@@ -32,6 +32,7 @@ abstract class CheckoutEntry {
 |---|---|---|---|
 | `id` (1st, positional) | `String` | yes | Stable feature name used by environments (`checkout: v1`), the panel and the CLI. Don't change it once shipped. |
 | `description` | `String?` | no | Shown in the debug panel, `varia status` and the VS Code extension. |
+| `owner` | `String?` | no | Team or person that owns it, as `'payments'`. Variants without an `owner` belong to it. |
 
 Use **`abstract class`** and make versions **`extend`** it, so the contract can
 gain methods with a default body without editing shipped versions.
@@ -68,6 +69,15 @@ class CheckoutV2 extends CheckoutEntry { ... }
 | `status` | `VariantStatus` | `dev` | Lifecycle stage. Anything but `dev` is **protected** by `varia check`. |
 | `requires` | `Map<String, List<String>>` | `{}` | Other features this variant needs: `{'checkout': ['v2', 'v3']}`. `['*']` accepts any enabled variant. If unmet, the variant is skipped. |
 | `description` | `String?` | - | Free text. |
+| `owner` | `String?` | the feature's | Who owns this version. |
+| `ticket` | `String?` | - | The ticket of the change, as `'PAY-123'`; a link with `ticket_url` of `varia.yaml`. `varia variant` takes it from the branch name. |
+| `created` | `String?` | first commit of the file | When it was created, `yyyy-mm-dd`. `varia variant` and the auto variant fill it in. |
+| `expires` | `String?` | `created` + `default_lifetime` | When it should be the default or gone, `yyyy-mm-dd`. `varia check` warns after it (or fails, with `expired: fail`). |
+
+Dates that are not `yyyy-mm-dd` fail the build.
+
+**Release builds** leave out variants in `dev` and `deprecated` ones that are
+not the default (see [what release builds include](../README.md#what-release-builds-include)).
 
 **Constructor:** an unnamed constructor is required. Its required parameters
 are filled by the `locator` (get_it, modular…), see [`Varia`](#varia).

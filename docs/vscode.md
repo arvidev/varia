@@ -13,8 +13,8 @@ workspace with a `varia.yaml`.
 
 A **Varia** icon in the activity bar opens two views.
 
-**Features**: every feature, its variants with status, flag, app version range
-and the environments that pin it. Click a variant to open its file.
+**Features**: every feature, its variants with status, flag, app version range,
+the environments that pin it, the owner, the ticket and the expiry. Click a variant to open its file.
 
 **Running app**: shows up when a Dart or Flutter app runs in debug from VS
 Code (F5). It lists, live, which variant each feature uses, why, and every
@@ -31,6 +31,10 @@ set up.
 | **Varia: Fork into Newer Variant** | Right-click a file of an older variant | `varia fork`: copies it into the newest variant before you change it. |
 | **Check Shipped Variants** | Shield icon of the panel | `varia check` on your uncommitted changes. |
 | **Cleanup Report** | Trash icon of the panel | `varia cleanup`: what can be deleted or deprecated. |
+| **Varia: Turn Class into Feature…** | Right-click a class in the editor | `varia feature`: the class becomes a feature; asks the id and whether it already runs in production. |
+| **Varia: Turn Class into Variant…** | Right-click a class in the editor | `varia adopt`: the class becomes a variant of the feature you pick. |
+| **Auto Variant** | Wand icon of the panel, or the button when Check fails | `varia fix`: edits of shipped variants move into a new variant. An edit of an older version that newer ones also run shows a quick pick: hotfix (it stays, for every version listed) or new version. |
+| **Varia: Mark Edit of Shipped Code** | Right-click a member in the editor | Writes `// varia: hotfix <why>` or `// varia: new` above it, so `varia fix` and `varia check` know what the edit is ([edit rules](rules.md)). |
 | **Init** | Command palette | `varia init`: creates `varia.yaml` and the environments. |
 | **Override Variant / Flag in Running App…**, **Reset Overrides** | Running app view | The same as the debug panel, from the editor. |
 

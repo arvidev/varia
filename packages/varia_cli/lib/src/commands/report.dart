@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:varia/varia.dart';
 
+import '../lifecycle.dart';
 import '../project.dart';
 import '../source_scanner.dart';
 import 'base.dart';
@@ -35,7 +36,7 @@ class ReportCommand extends VariaCommand {
         .map((v) => v.trim())
         .where((v) => v.isNotEmpty)
         .toList();
-    final report = buildReport(project, versions: versions);
+    final report = await buildReport(project, versions: versions);
     final file = File(p.join(root, argResults!['out'] as String))
       ..createSync(recursive: true)
       ..writeAsStringSync(report.toHtml());
@@ -68,11 +69,15 @@ class ReportFeature {
 }
 
 class Report {
-  Report(this.environments, this.versions, this.features, this.warnings);
+  Report(this.environments, this.versions, this.features, this.warnings,
+      [this.lives = const {}]);
   final List<String> environments;
   final List<String> versions;
   final List<ReportFeature> features;
   final List<String> warnings;
+
+  /// Owner, ticket, dates and release inclusion of each variant.
+  final Map<SourceVariant, Lifecycle> lives;
 
   String toHtml() {
     final h = const HtmlEscape();
@@ -114,7 +119,8 @@ class Report {
         ..writeln('<h2 id="${h.convert(f.source.id)}">${h.convert(f.source.id)}'
             '${f.source.description == null ? '' : ' <small>${h.convert(f.source.description!)}</small>'}</h2>')
         ..writeln('<table class="variants"><thead><tr><th>Variant</th><th>Status</th>'
-            '<th>Flag</th><th>App versions</th><th>Requires</th></tr></thead><tbody>');
+            '<th>Flag</th><th>App versions</th><th>Requires</th><th>Owner</th>'
+            '<th>Ticket</th><th>Expires</th><th>Release</th></tr></thead><tbody>');
       for (final v in f.variants) {
         final range = [
           if (v.minAppVersion != null) '≥ ${v.minAppVersion}',
@@ -124,7 +130,8 @@ class Report {
             '<td><span class="status ${v.status.name}">${v.status.name}</span></td>'
             '<td>${h.convert(v.flag ?? '-')}</td>'
             '<td>${h.convert(range.isEmpty ? 'any' : range)}</td>'
-            '<td><code>${h.convert(v.requiresSource?.replaceAll(RegExp(r'\s+'), ' ').replaceAllMapped(RegExp(r',\s*([}\]])'), (m) => m[1]!) ?? '-')}</code></td></tr>');
+            '<td><code>${h.convert(v.requiresSource?.replaceAll(RegExp(r'\s+'), ' ').replaceAllMapped(RegExp(r',\s*([}\]])'), (m) => m[1]!) ?? '-')}</code></td>'
+            '${_lifeCells(lives[v], h)}</tr>');
       }
       b
         ..writeln('</tbody></table>')
@@ -177,8 +184,25 @@ td.flag{background:#e7f3ff}td.environment{background:#fff8e1}td.fallback{backgro
 ''';
 }
 
-Report buildReport(VariaProject project, {List<String>? versions}) {
+String _lifeCells(Lifecycle? life, HtmlEscape h) {
+  if (life == null) return '<td>-</td><td>-</td><td>-</td><td>-</td>';
+  final ticket = life.ticket == null
+      ? '-'
+      : life.ticketUrl == null
+          ? h.convert(life.ticket!)
+          : '<a href="${h.convert(life.ticketUrl!)}">${h.convert(life.ticket!)}</a>';
+  final expires = life.expires == null
+      ? '-'
+      : life.expired
+          ? '<span class="warn">${h.convert(life.expires!)} (expired)</span>'
+          : h.convert(life.expires!);
+  return '<td>${h.convert(life.owner ?? '-')}</td><td>$ticket</td>'
+      '<td>$expires</td><td>${life.inRelease ? 'yes' : 'no'}</td>';
+}
+
+Future<Report> buildReport(VariaProject project, {List<String>? versions}) async {
   final scan = project.scan();
+  final lives = await lifecycles(project, scan);
   final environments = project.environments();
   final appVersions = versions ?? _versionsInCode(scan);
   final definitions = [
@@ -219,7 +243,8 @@ Report buildReport(VariaProject project, {List<String>? versions}) {
     }
     features.add(ReportFeature(feature, variants, cells));
   }
-  return Report(environments.keys.toList(), appVersions, features, scan.warnings);
+  return Report(
+      environments.keys.toList(), appVersions, features, scan.warnings, lives);
 }
 
 List<String> _versionsInCode(ProjectScan scan) {

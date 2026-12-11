@@ -26,10 +26,10 @@ class FeatureDefinition<T extends Object> {
     this.id, {
     required List<VariantDefinition<T>> variants,
     this.description,
+    this.owner,
   }) : variants = List.unmodifiable(variants) {
-    if (variants.isEmpty) {
-      throw ArgumentError.value(id, 'id', 'Feature has no variants');
-    }
+    // A feature may have no variants: a release build leaves out the ones
+    // still in dev, and the feature is then off.
     final ids = <String>{};
     for (final variant in variants) {
       if (!ids.add(variant.id)) {
@@ -53,6 +53,9 @@ class FeatureDefinition<T extends Object> {
 
   final String id;
   final String? description;
+
+  /// The team or person that owns the feature.
+  final String? owner;
 
   /// Variants in declaration order: oldest first, newest last.
   final List<VariantDefinition<T>> variants;
@@ -96,6 +99,10 @@ class VariantDefinition<T extends Object> {
     this.status = VariantStatus.dev,
     this.requires = const {},
     this.description,
+    this.owner,
+    this.ticket,
+    this.created,
+    this.expires,
   }) : versions = VersionRange.parse(min: minAppVersion, max: maxAppVersion);
 
   final String id;
@@ -108,4 +115,16 @@ class VariantDefinition<T extends Object> {
   final VariantStatus status;
   final Map<String, List<String>> requires;
   final String? description;
+
+  /// Who owns the variant; the owner of its feature when `null`.
+  final String? owner;
+
+  /// The ticket of the change, as `PAY-123`.
+  final String? ticket;
+
+  /// When it was created, `yyyy-mm-dd`.
+  final String? created;
+
+  /// When it should be the default or gone, `yyyy-mm-dd`.
+  final String? expires;
 }

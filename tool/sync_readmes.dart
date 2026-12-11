@@ -58,14 +58,14 @@ const packages = [
         '`rename`), protect shipped variants in CI (`check`), and see what '
         'runs where (`status`, `report`, `cleanup`).',
     'flutter pub add dev:varia_cli   # or: dart pub global activate varia_cli',
-    ['docs/cli.md', 'docs/mcp.md'],
+    ['docs/cli.md', 'docs/rules.md', 'docs/mcp.md'],
   ),
   Package(
     'varia_lints',
     'Analyzer plugin for **Varia**: warnings in the editor and in '
         '`flutter analyze` when code creates or imports variants directly or '
         'reads flags straight from a flag SDK.',
-    '# analysis_options.yaml (root of the app)\nplugins:\n  varia_lints: ^0.0.4',
+    '# analysis_options.yaml (root of the app)\nplugins:\n  varia_lints: ^0.0.5',
     ['docs/lints.md'],
   ),
 ];
@@ -114,6 +114,7 @@ const docsPages = {
   'docs/generator.md': 'docs/generator.md',
   'docs/lints.md': 'docs/lints.md',
   'docs/mcp.md': 'docs/mcp.md',
+  'docs/rules.md': 'docs/rules.md',
 };
 
 String buildDocs() {

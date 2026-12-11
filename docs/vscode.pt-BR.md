@@ -13,7 +13,8 @@ qualquer workspace com um `varia.yaml`.
 Um ícone **Varia** na barra de atividades abre duas visões.
 
 **Features**: todas as features e as versões de cada uma, com status, flag,
-faixa de versões do app e os ambientes que a fixam. Clique numa versão para
+faixa de versões do app, os ambientes que a fixam, o dono, o ticket e a
+validade. Clique numa versão para
 abrir o arquivo.
 
 **Running app**: aparece quando um app Dart ou Flutter roda em debug pelo VS
@@ -31,6 +32,10 @@ configurar.
 | **Varia: Fork into Newer Variant** | Botão direito num arquivo de uma versão antiga | `varia fork`: copia o arquivo para a versão mais nova antes de você mudá-lo. |
 | **Check Shipped Variants** | Ícone de escudo do painel | `varia check` nas mudanças ainda não commitadas. |
 | **Cleanup Report** | Ícone de lixeira do painel | `varia cleanup`: o que pode ser apagado ou marcado como deprecated. |
+| **Varia: Turn Class into Feature…** | Botão direito numa classe, no editor | `varia feature`: a classe vira feature; pergunta o id e se ela já roda em produção. |
+| **Varia: Turn Class into Variant…** | Botão direito numa classe, no editor | `varia adopt`: a classe vira versão da feature que você escolher. |
+| **Auto Variant** | Ícone de varinha do painel, ou o botão quando o Check falha | `varia fix`: edições de versões publicadas vão para uma versão nova. Uma edição de versão antiga que as mais novas também rodam abre um quick pick: hotfix (fica, para todas as versões listadas) ou versão nova. |
+| **Varia: Mark Edit of Shipped Code** | Botão direito num membro no editor | Escreve `// varia: hotfix <motivo>` ou `// varia: new` acima dele, para o `varia fix` e o `varia check` saberem o que é a edição ([regras de edição](rules.pt-BR.md)). |
 | **Init** | Paleta de comandos | `varia init`: cria o `varia.yaml` e os ambientes. |
 | **Override Variant / Flag in Running App…**, **Reset Overrides** | Visão Running app | O mesmo que o painel de debug, pelo editor. |
 

@@ -79,6 +79,11 @@ List<CleanupItem> cleanupReport(VariaProject project) {
       } else if (variant.isDefault) {
         items.add(CleanupItem(CleanupKind.blocked, key,
             'is the default; make a newer variant the default first'));
+      } else if (scan.variants.any((o) => o.parentClass == variant.className)) {
+        final child = scan.variants.firstWhere((o) => o.parentClass == variant.className);
+        items.add(CleanupItem(CleanupKind.blocked, key,
+            '${child.featureId}@${child.id} extends it; run varia flatten '
+            '${child.featureId} ${child.id} first'));
       } else if (importers.isNotEmpty) {
         items.add(CleanupItem(CleanupKind.blocked, key,
             'imported by ${importers.join(', ')} ; absorb with varia fork'));

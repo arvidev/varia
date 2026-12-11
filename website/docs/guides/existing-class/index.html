@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turn an existing class into a feature · Varia</title>
+<meta name="description" content="Code written before Varia becomes a feature in one step:">
+<link rel="canonical" href="https://varia.arvidev.com/docs/guides/existing-class/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/guides/existing-class/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/guides/existing-class/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="turn-an-existing-class-into-a-feature">Turn an existing class into a feature</h1>
+<p>Code written before Varia becomes a feature in one step:</p>
+<pre><code class="language-bash">dart run varia_cli:varia feature lib/services/payment_service.dart PaymentService --live
+</code></pre>
+<ul>
+<li>The file keeps the class name as the <strong>contract</strong> (an abstract class with its
+public members), so every type annotation in the app still works.</li>
+<li>The code moves, unchanged, to <code>payment_service/v1/payment_service_v1.dart</code> as
+<code>PaymentServiceV1</code> (<code>--live</code> when it already runs in production). Private
+helpers only it uses go with it; statics stay on the contract.</li>
+<li>Places that built <code>PaymentService(...)</code> now build <code>PaymentServiceV1(...)</code>, so
+the app does the same thing; <code>varia_lints</code> then marks each one, and its quick
+fix asks Varia for the feature.</li>
+</ul>
+<p>A class that already implements the contract becomes a version with <code>varia adopt lib/fake_payment.dart FakePayment --feature payment_service</code>. In VS Code:
+right-click the class, <strong>Varia: Turn Class into Feature…</strong> or <strong>Turn Class into
+Variant…</strong>.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

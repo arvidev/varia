@@ -27,7 +27,9 @@ dart run build_runner build
 <code>CheckoutV4</code>), o id na anotação, a flag (<code>checkout_v3</code> → <code>checkout_v4</code>), os
 imports que apontavam para ela e os arquivos de ambiente. As duas versões são
 irmãs: a v4 não fica &quot;em cima&quot; da v3. Só funciona em versões <code>dev</code>, porque
-versão publicada já tem usuários dependendo do id e da flag.</p>
+versão publicada já tem usuários dependendo do id e da flag. O <code>varia check</code>
+percebe o choque (ele compara versões novas com a <code>main</code> como está agora), e o
+<code>varia fix --pr</code> faz o rename por você.</p>
 </article>
 </main>
 </div>

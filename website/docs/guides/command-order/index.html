@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command order while you work · Varia</title>
+<meta name="description" content="varia fix runs at three moments, each a command you can automate:">
+<link rel="canonical" href="https://varia.arvidev.com/docs/guides/command-order/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/guides/command-order/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/guides/command-order/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="command-order-while-you-work">Command order while you work</h1>
+<p><code>varia fix</code> runs at three moments, each a command you can automate:</p>
+<table>
+<thead>
+<tr>
+<th>When</th>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Starting a change</td>
+<td><code>varia status</code>, then <code>varia variant &lt;feature&gt;</code></td>
+<td>See what is shipped; make the next version by hand, if you prefer.</td>
+</tr>
+<tr>
+<td>Turning code into Varia</td>
+<td><code>varia feature &lt;file&gt; &lt;Class&gt;</code> or <code>varia adopt …</code></td>
+<td>A plain class becomes a feature (v1) or a variant.</td>
+</tr>
+<tr>
+<td>While you work</td>
+<td><code>varia fix</code></td>
+<td>Moves edits of shipped code into a new version. Run it any time (or bind it to a task in your editor); <code>--dry-run</code> first if you like.</td>
+</tr>
+<tr>
+<td>On every commit</td>
+<td><code>varia fix --commit</code></td>
+<td>The pre-commit hook of <code>varia init --hooks</code>: only staged files, stages what it moved and stops the commit so you review it.</td>
+</tr>
+<tr>
+<td>Before the pull request</td>
+<td><code>varia fix --pr</code></td>
+<td>Fetches <code>main</code>, renumbers a version another branch took first, moves what is left.</td>
+</tr>
+<tr>
+<td>In CI</td>
+<td><code>varia check --pr</code></td>
+<td>The gate: fails, never writes.</td>
+</tr>
+<tr>
+<td>After merging</td>
+<td><code>dart run build_runner build</code>, <code>varia status</code></td>
+<td>The registry and what ships.</td>
+</tr>
+<tr>
+<td>When a version is done</td>
+<td><code>varia flatten</code>, <code>varia cleanup</code></td>
+<td>Make it stand alone; find what can be deleted.</td>
+</tr>
+</tbody>
+</table>
+<p>A typical day: <code>varia init --hooks</code> once, then edit freely; the hook moves
+what needs moving on each commit, <code>varia fix --pr</code> runs before opening the
+pull request, and CI runs <code>varia check --pr</code>.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

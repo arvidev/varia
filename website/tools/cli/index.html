@@ -60,9 +60,29 @@ dart run varia_cli:varia help &lt;command&gt;
 <td>When two branches created the same variant</td>
 </tr>
 <tr>
+<td><a href="/tools/cli/#fix"><code>fix</code></a></td>
+<td>Auto variant: moves edits of shipped variants into a new variant</td>
+<td>While you work, on each commit (<code>--commit</code>), before a PR (<code>--pr</code>)</td>
+</tr>
+<tr>
 <td><a href="/tools/cli/#check"><code>check</code></a></td>
 <td>Fails when a shipped variant was edited</td>
-<td>In CI on every PR, and locally before committing</td>
+<td>In CI on every PR (<code>--pr</code>)</td>
+</tr>
+<tr>
+<td><a href="/tools/cli/#flatten"><code>flatten</code></a></td>
+<td>Turns a variant made of overrides into a full copy</td>
+<td>Before deleting the variant it extends</td>
+</tr>
+<tr>
+<td><a href="/tools/cli/#feature"><code>feature</code></a></td>
+<td>Turns a class into a feature, its code becoming v1</td>
+<td>When adopting Varia in existing code</td>
+</tr>
+<tr>
+<td><a href="/tools/cli/#adopt"><code>adopt</code></a></td>
+<td>Turns a class into a variant of a feature</td>
+<td>When an implementation already exists</td>
 </tr>
 <tr>
 <td><a href="/tools/cli/#cleanup"><code>cleanup</code></a></td>
@@ -74,21 +94,37 @@ dart run varia_cli:varia help &lt;command&gt;
 <td>Writes an HTML report of what runs where</td>
 <td>In CI or before a release</td>
 </tr>
+<tr>
+<td><a href="/tools/mcp/"><code>mcp</code></a></td>
+<td>An MCP server for AI agents</td>
+<td>Registered in the agent</td>
+</tr>
 </tbody>
 </table>
-<p>Exit codes: <code>0</code> ok · <code>1</code> problem found (<code>check</code>, <code>status</code>) · <code>64</code> usage error.</p>
+<p>Exit codes: <code>0</code> ok · <code>1</code> problem found (<code>check</code>, <code>status</code>, <code>fix</code>) · <code>64</code> usage error.</p>
+<p>The order to run them while working is in the guide:
+<a href="/docs/guides/command-order/">Command order while you work</a>.
+What each kind of edit of shipped code does: <a href="/docs/rules/">edit rules</a>.</p>
 <p><strong>Shipped</strong> = a variant whose <code>status</code> is not <code>dev</code> (<code>rollout</code>, <code>live</code>,
 <code>deprecated</code>), <strong>or</strong> that is pinned in a protected environment
 (<code>protected_environments</code> in <code>varia.yaml</code>, default <code>prd</code>). Shipped variants are
 never edited; they get a new variant.</p>
 <h2 id="init">init</h2>
 <p>Creates <code>varia.yaml</code> and <code>varia/environments/{dev,stg,prd}.yaml</code>. Existing
-files are left alone.</p>
+files are left alone. <code>--hooks</code> also installs a git pre-commit hook that runs
+<a href="/tools/cli/#fix"><code>varia fix --commit</code></a>; <code>--skills</code> writes the skill for AI
+agents to <code>.claude/skills/varia/</code>.</p>
 <pre><code class="language-yaml"># varia.yaml
 source_dirs: [lib]                      # where to look for @Feature/@Variant
 environments_dir: varia/environments
 protected_environments: [prd]           # variants pinned here are protected
 protected_paths: [lib/core/**]          # shared code check treats as shipped
+base_branch: main                       # pull requests merge here; check compares with where the branch left it
+dev_environment: dev                    # where the auto variant turns the new variant on
+default_lifetime: 90d                   # a variant should be the default or gone this long after created (d, w, m)
+expired: warn                           # warn | fail: what an expired variant does to check
+ticket_url: https://company.atlassian.net/browse/{ticket}
+ticket_pattern: '[A-Z][A-Z0-9]+-\d+'    # how to find the ticket in the branch name
 </code></pre>
 <h2 id="status">status</h2>
 <pre><code class="language-bash">dart run varia_cli:varia status          # human readable
@@ -101,8 +137,15 @@ dart run varia_cli:varia status --json   # for tools (used by the VS Code extens
   environments: dev=auto  stg=auto  prd=v1
 </code></pre>
 <p><code>★</code> = default variant. <code>auto</code> = flags decide, <code>off</code> = turned off, otherwise
-the pinned variant. Warnings (unknown pins, variants implementing no feature)
-are listed at the end and make the command exit with <code>1</code>.</p>
+the pinned variant. Each variant also shows its owner, ticket, <code>until &lt;date&gt;</code> (or <code>expired &lt;date&gt;</code>) and <code>not in release</code> when release builds leave
+it out. Warnings (unknown pins, a protected environment pinning a variant
+release builds leave out, variants implementing no feature) are listed at the
+end and make the command exit with <code>1</code>; notes (expired variants, a default
+still in dev) do not.</p>
+<p><code>status --json</code> gives each variant <code>owner</code>, <code>ticket</code>, <code>ticketUrl</code>, <code>created</code>
+(and <code>&quot;createdFrom&quot;: &quot;git&quot;</code> when it came from the history), <code>expires</code>,
+<code>expired</code>, <code>inRelease</code> and <code>extends</code> (the variant it extends, for one made of
+overrides).</p>
 <p>Ids, flags and versions written with <strong>constants</strong> (<code>@Variant(kV2, flag: Flags.v2)</code>) are read from <code>lib/varia.manifest.json</code>, generated by
 <code>build_runner</code>. When the manifest is missing or older than the sources,
 <code>status</code> warns (<code>run dart run build_runner build</code>) and lists only the
@@ -188,11 +231,92 @@ the flag (<code>checkout_v3</code> → <code>checkout_v4</code>, if it had the d
 import pointing at the old files, and pins/flags in the environment files.
 Then run <code>build_runner</code>. Shipped variants, existing ids and ids written with
 an expression (<code>@Variant(kV3)</code>, rename the constant by hand) are refused (<code>64</code>).</p>
+<h2 id="fix">fix</h2>
+<p>The <strong>auto variant</strong>: moves the edits of shipped variants into a variant in
+dev, on top of the newest shipped variant, instead of failing <code>check</code>. Every
+case is in the <a href="/docs/rules/">edit rules</a>.</p>
+<pre><code class="language-bash">dart run varia_cli:varia fix                              # while you work
+dart run varia_cli:varia fix --commit                     # pre-commit hook (varia init --hooks)
+dart run varia_cli:varia fix --pr                         # before opening or updating a pull request
+dart run varia_cli:varia fix --new checkout@v1.total      # this edit of an older version is a new version
+dart run varia_cli:varia fix --hotfix checkout@v1.total   # this edit is a fix of what users run
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--commit</code></td>
+<td>off</td>
+<td>Commit moment: only staged files; stages the result and exits <code>1</code> when something moved, so the commit stops for review</td>
+</tr>
+<tr>
+<td><code>--pr</code></td>
+<td>off</td>
+<td>Pull request moment: fetches <code>base_branch</code>, compares with <code>origin/&lt;base_branch&gt;</code>, renumbers variants whose id another branch took first</td>
+</tr>
+<tr>
+<td><code>--base &lt;ref&gt;</code></td>
+<td>where the branch left <code>base_branch</code></td>
+<td>Git ref holding the &quot;shipped&quot; state</td>
+</tr>
+<tr>
+<td><code>--new &lt;target&gt;</code></td>
+<td>-</td>
+<td>An edit is a new version: <code>feature@id</code> or <code>feature@id.member</code>; repeatable</td>
+</tr>
+<tr>
+<td><code>--hotfix &lt;target&gt;</code></td>
+<td>-</td>
+<td>An edit is a fix kept in place: <code>feature@id</code>, <code>feature@id.member</code>; repeatable</td>
+</tr>
+<tr>
+<td><code>--dry-run</code></td>
+<td>off</td>
+<td>Print what would change</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>off</td>
+<td>The result as JSON (<code>actions</code>, <code>notes</code>, <code>conflicts</code>, <code>questions</code>, <code>written</code>); never asks</td>
+</tr>
+<tr>
+<td><code>--no-build</code></td>
+<td>builds</td>
+<td>Skip <code>dart run build_runner build</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>One variant per pull request.</strong> The first edit makes the next variant
+(<code>v3</code>, flag <code>checkout_v3</code>, <code>created</code> today, the <code>ticket</code> of the branch
+name); later edits in the branch go to that same variant.</li>
+<li><strong>Methods move as overrides.</strong> When only methods, getters or setters changed
+(not private, not static, not using private names of the file), the new
+variant extends the newest shipped one and overrides just those, with a
+constructor that passes the dependencies on. Any other change of the newest
+makes the new variant a copy of its file, with the other edited files
+copied as <code>fork</code> does.</li>
+<li><strong>Hotfix or new version.</strong> An edit of an older version that newer ones also
+run is a fix for all of them or a new version: <code>fix</code> asks on a terminal;
+otherwise it lists the edit and exits <code>1</code> until you answer with <code>--new</code>,
+<code>--hotfix</code>, or a <code>// varia: new</code> / <code>// varia: hotfix &lt;why&gt;</code> comment above
+the member.</li>
+<li>The edited shipped files go back to the base (hotfixes stay), the flag is
+turned on in <code>dev_environment</code>, and <code>build_runner</code> runs.</li>
+<li>What it cannot move is listed and left as edited, with what to do.</li>
+</ul>
 <h2 id="check">check</h2>
-<p>Fails when a shipped variant was edited instead of getting a new variant.</p>
-<pre><code class="language-bash">dart run varia_cli:varia check                        # against HEAD (includes uncommitted changes)
-dart run varia_cli:varia check --base origin/main     # in CI
-dart run varia_cli:varia check --allow checkout@v1    # accept a hotfix
+<p>Fails when a shipped variant was edited instead of getting a new variant.
+Writes nothing.</p>
+<pre><code class="language-bash">dart run varia_cli:varia check                            # against where this branch left main (uncommitted changes included)
+dart run varia_cli:varia check --pr                       # in CI: fetch main first
+dart run varia_cli:varia check --hotfix checkout@v1       # accept a hotfix of the whole variant
 </code></pre>
 <table>
 <thead>
@@ -205,39 +329,51 @@ dart run varia_cli:varia check --allow checkout@v1    # accept a hotfix
 <tbody>
 <tr>
 <td><code>--base &lt;ref&gt;</code></td>
-<td><code>HEAD</code></td>
+<td>where the branch left <code>base_branch</code> (<code>origin/main</code> or <code>main</code>), else <code>HEAD</code></td>
 <td>Git ref holding the &quot;shipped&quot; state</td>
 </tr>
 <tr>
-<td><code>--allow &lt;feature@id&gt;</code></td>
-<td>-</td>
-<td>Accept edits to that variant; repeatable; also <code>VARIA_ALLOW=a@v1,b@v2</code></td>
+<td><code>--pr</code></td>
+<td>off</td>
+<td>Fetch <code>base_branch</code> first</td>
 </tr>
 <tr>
-<td><code>--allow path:&lt;glob&gt;</code></td>
+<td><code>--hotfix &lt;target&gt;</code></td>
 <td>-</td>
-<td>Accept edits to protected paths, e.g. <code>path:lib/core/api.dart</code> or <code>path:lib/core/**</code></td>
+<td>Accept an edit as a fix: <code>feature@id</code>, <code>feature@id.member</code>, <code>feature@contract</code>, or <code>path:&lt;glob&gt;</code> for protected paths; repeatable; also <code>VARIA_HOTFIX=a@v1,b@v2</code>. <code>--allow</code> and <code>VARIA_ALLOW</code> still work</td>
 </tr>
 </tbody>
 </table>
 <table>
 <thead>
 <tr>
-<th>Change to a shipped variant</th>
+<th>Change</th>
 <th>Result</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Edit its class or file</td>
-<td>✗</td>
+<td>Edit the class or file of a shipped variant</td>
+<td>✗ (a <code>// varia: hotfix</code> comment added above every edited member makes it ✓)</td>
 </tr>
 <tr>
 <td>Edit another file in its folder</td>
 <td>✗</td>
 </tr>
 <tr>
-<td>Change only the annotation (e.g. <code>live</code> → <code>deprecated</code>)</td>
+<td>Only formatting or comments</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Lifecycle in the annotation (<code>owner</code>, <code>expires</code>, <code>live</code> → <code>deprecated</code>)</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Its <code>id</code> or <code>flag</code>, or <code>status</code> back to <code>dev</code></td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Move or rename its file, the code the same</td>
 <td>✓</td>
 </tr>
 <tr>
@@ -261,11 +397,31 @@ dart run varia_cli:varia check --allow checkout@v1    # accept a hotfix
 <td>✓</td>
 </tr>
 <tr>
+<td>Turn a variant made of overrides into a copy (<a href="/tools/cli/#flatten"><code>flatten</code></a>)</td>
+<td>✓ the same code</td>
+</tr>
+<tr>
+<td>The contract: a new member with a body</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>The contract: a new abstract member, a changed or removed one</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>A new variant with an id <code>main</code> already has</td>
+<td>✗ <code>varia fix --pr</code> renumbers it</td>
+</tr>
+<tr>
 <td>Anything in <code>dev</code> variants or outside variant folders</td>
 <td>not checked (unless in <code>protected_paths</code>)</td>
 </tr>
 </tbody>
 </table>
+<p>It also reports, for the current code: expired variants (a note, or a failure
+with <code>expired: fail</code>), a protected environment pinning a variant release
+builds leave out (a failure), and chains of 3 or more variants (a note
+suggesting <code>flatten</code>).</p>
 <h3 id="shared-code-protected_paths">Shared code: <code>protected_paths</code></h3>
 <p>Shipped variants often depend on shared code (models, API clients, design
 system). Changing it changes them too, so you can protect it in <code>varia.yaml</code>:</p>
@@ -288,8 +444,8 @@ system). Changing it changes them too, so you can protect it in <code>varia.yaml
 <td>✓</td>
 </tr>
 <tr>
-<td><code>--allow path:lib/core/api.dart</code> (or a glob)</td>
-<td>✓ reported as allowed</td>
+<td><code>--hotfix path:lib/core/api.dart</code> (or a glob)</td>
+<td>✓ reported as a hotfix</td>
 </tr>
 </tbody>
 </table>
@@ -306,8 +462,37 @@ sources is ignored, and variants with constant ids are then not checked.</p>
 <pre><code class="language-yaml">- uses: actions/checkout@v4
   with:
     fetch-depth: 0
-- run: dart run varia_cli:varia check --base origin/${{ github.base_ref }}
+- run: dart run varia_cli:varia check --pr
 </code></pre>
+<h2 id="flatten">flatten</h2>
+<pre><code class="language-bash">dart run varia_cli:varia flatten checkout v3 [--dry-run]
+</code></pre>
+<p>A variant that extends another variant (made by the auto variant) becomes a
+copy of it with its overrides applied: the same code, no longer depending on
+the older variant, which can then be deprecated and deleted. <code>check</code> accepts
+it even when the variant already shipped. <code>cleanup</code> tells when it is needed.</p>
+<h2 id="feature">feature</h2>
+<pre><code class="language-bash">dart run varia_cli:varia feature lib/services/payment_service.dart PaymentService [--id payment] [--live] [--dry-run]
+</code></pre>
+<p>The class becomes a feature in place:</p>
+<ul>
+<li>its file keeps the class name as the <strong>contract</strong>: <code>@Feature</code>, abstract, its
+public members as signatures (fields as <code>abstract</code> fields), its statics and
+supertypes (a widget stays a widget);</li>
+<li>the code moves unchanged to <code>&lt;file&gt;/v1/&lt;file&gt;_v1.dart</code> (or <code>v1/</code> when the
+file is already in its own folder) as <code>&lt;Class&gt;V1</code>, <code>isDefault</code>, <code>live</code> with
+<code>--live</code>, <code>dev</code> otherwise; private declarations only it uses go with it;</li>
+<li>code that built the class builds <code>&lt;Class&gt;V1</code> now, so the app does the same
+thing, and <code>varia_lints</code> marks each place to ask Varia instead.</li>
+</ul>
+<p>Refused when the class is abstract, generic, already part of a feature, or
+uses a private name that other code of the file uses too.</p>
+<h2 id="adopt">adopt</h2>
+<pre><code class="language-bash">dart run varia_cli:varia adopt lib/services/fake_payment.dart FakePayment --feature payment [--id v3] [--live]
+</code></pre>
+<p>The class becomes a variant where it is: <code>implements Contract</code> turns into
+<code>extends Contract</code> (or <code>extends</code> is added), <code>@Variant</code> gets the next id and a
+flag, and <code>@override</code> is added to what the contract declares.</p>
 <h2 id="cleanup">cleanup</h2>
 <p>Reports, deletes nothing.</p>
 <pre><code>delete    checkout@v1  remove lib/features/checkout/v1
@@ -317,7 +502,8 @@ deprecate shipping@v1  prd pins a newer variant; set status: VariantStatus.depre
 </code></pre>
 <ul>
 <li><code>delete</code>: deprecated, unpinned, not default, not imported.</li>
-<li><code>blocked</code>: deprecated but still pinned, default or imported (reason shown).</li>
+<li><code>blocked</code>: deprecated but still pinned, default, extended by a newer variant
+(run <code>flatten</code> on it) or imported (reason shown).</li>
 <li><code>deprecate</code>: shipped, but every protected environment pins a newer variant.</li>
 </ul>
 <h2 id="report">report</h2>
@@ -335,7 +521,8 @@ dart run varia_cli:varia fork lib/features/checkout/v1/widgets/summary.dart
 # edit v2
 dart run build_runner build
 dart run varia_cli:varia check
-# PR → CI runs check --base origin/main
+# or: edit v1 in place and run varia fix, which makes v2 for you
+# PR → varia fix --pr, then CI runs varia check --pr
 # roll out with the checkout_v2 flag; v2 → rollout → live; prd pins v2; v1 → deprecated
 dart run varia_cli:varia cleanup
 </code></pre>

@@ -61,6 +61,12 @@ abstract class CheckoutEntry {
 <td>no</td>
 <td>Shown in the debug panel, <code>varia status</code> and the VS Code extension.</td>
 </tr>
+<tr>
+<td><code>owner</code></td>
+<td><code>String?</code></td>
+<td>no</td>
+<td>Team or person that owns it, as <code>'payments'</code>. Variants without an <code>owner</code> belong to it.</td>
+</tr>
 </tbody>
 </table>
 <p>Use <strong><code>abstract class</code></strong> and make versions <strong><code>extend</code></strong> it, so the contract can
@@ -140,8 +146,35 @@ class CheckoutV2 extends CheckoutEntry { ... }
 <td>-</td>
 <td>Free text.</td>
 </tr>
+<tr>
+<td><code>owner</code></td>
+<td><code>String?</code></td>
+<td>the feature's</td>
+<td>Who owns this version.</td>
+</tr>
+<tr>
+<td><code>ticket</code></td>
+<td><code>String?</code></td>
+<td>-</td>
+<td>The ticket of the change, as <code>'PAY-123'</code>; a link with <code>ticket_url</code> of <code>varia.yaml</code>. <code>varia variant</code> takes it from the branch name.</td>
+</tr>
+<tr>
+<td><code>created</code></td>
+<td><code>String?</code></td>
+<td>first commit of the file</td>
+<td>When it was created, <code>yyyy-mm-dd</code>. <code>varia variant</code> and the auto variant fill it in.</td>
+</tr>
+<tr>
+<td><code>expires</code></td>
+<td><code>String?</code></td>
+<td><code>created</code> + <code>default_lifetime</code></td>
+<td>When it should be the default or gone, <code>yyyy-mm-dd</code>. <code>varia check</code> warns after it (or fails, with <code>expired: fail</code>).</td>
+</tr>
 </tbody>
 </table>
+<p>Dates that are not <code>yyyy-mm-dd</code> fail the build.</p>
+<p><strong>Release builds</strong> leave out variants in <code>dev</code> and <code>deprecated</code> ones that are
+not the default (see <a href="/docs/guides/release-builds/">what release builds include</a>).</p>
 <p><strong>Constructor:</strong> an unnamed constructor is required. Its required parameters
 are filled by the <code>locator</code> (get_it, modular…), see <a href="/docs/reference/#varia"><code>Varia</code></a>.</p>
 <hr />

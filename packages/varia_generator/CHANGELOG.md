@@ -1,3 +1,9 @@
+## 0.0.5
+
+- Release builds leave out variants still in `dev` and `deprecated` variants that are not the default (a constant `if` the compiler removes). `--dart-define=VARIA_INCLUDE_DEV=true` / `VARIA_INCLUDE_RETIRED=true` keep them; `release_filter: false` in build.yaml turns it off.
+- `owner`, `ticket`, `created` and `expires` in the registry and the manifest; dates must be `yyyy-mm-dd`.
+- Documentation: `varia mcp` is registered from the project (`dart run varia_cli:varia mcp` at the root of the app), so it uses the version in `pubspec.lock`; the installed command with `--project` stays for global configurations.
+
 ## 0.0.4
 
 - Documentation: the guide and references are online at https://varia.arvidev.com (English and Portuguese).

@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit rules · Varia</title>
+<meta name="description" content="Varia changes code by addition: a version users run is never edited, the change goes into a new version behind a flag. This page lists every kind of edit of…">
+<link rel="canonical" href="https://varia.arvidev.com/docs/rules/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/rules/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/rules/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="edit-rules">Edit rules</h1>
+<p>Varia changes code by addition: a version users run is never edited, the
+change goes into a new version behind a flag. This page lists every kind of
+edit of shipped code, what <code>varia check</code> says about it, what <code>varia fix</code> (the
+auto variant) does with it, and what you can choose. The numbers are stable,
+so a pull request can say &quot;rule 19&quot;.</p>
+<h2 id="terms">Terms</h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Shipped</strong></td>
+<td>A variant whose status is not <code>dev</code>, or that a protected environment pins (<code>protected_environments</code> of <code>varia.yaml</code>, <code>prd</code> by default). Users run it.</td>
+</tr>
+<tr>
+<td><strong>Newest</strong></td>
+<td>The shipped variant of a feature with the highest id.</td>
+</tr>
+<tr>
+<td><strong>Chain</strong></td>
+<td>Variants that extend other variants: <code>v1 ← v2 ← v3</code>. A method v3 does not override runs v2's, or v1's.</td>
+</tr>
+<tr>
+<td><strong>Branch variant</strong></td>
+<td>A <code>dev</code> variant made in this branch, not at the base.</td>
+</tr>
+<tr>
+<td><strong>Base</strong></td>
+<td>Where the branch left <code>base_branch</code> of <code>varia.yaml</code> (<code>main</code>). Edits are what changed since then.</td>
+</tr>
+<tr>
+<td><strong>Reach</strong></td>
+<td>The shipped versions that run an edited member: the one edited, plus every version that inherits it or calls it with <code>super</code>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="your-options">Your options</h2>
+<p>Each case below says which of these fit.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A. Automatic</strong></td>
+<td><code>varia fix</code> moves the edit into a new variant, or into the branch variant.</td>
+</tr>
+<tr>
+<td><strong>B. Hotfix</strong></td>
+<td>Keep the edit where it is, as a fix of what users run: a <code>// varia: hotfix &lt;why&gt;</code> comment above the edited member, or <code>--hotfix feature@v1.member</code> (<code>feature@v1</code> for the whole variant). <code>check</code> accepts it and shows what it reaches.</td>
+</tr>
+<tr>
+<td><strong>C. Manual</strong></td>
+<td><code>varia variant feature --from v1</code>, then make the change in the copy.</td>
+</tr>
+<tr>
+<td><strong>D. Undo</strong></td>
+<td><code>git restore</code> the file.</td>
+</tr>
+<tr>
+<td><strong>E. Preview</strong></td>
+<td><code>--dry-run</code> on <code>fix</code>, <code>variant</code>, <code>fork</code> and the others shows the plan without writing.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="hotfix-or-new-version">Hotfix or new version</h2>
+<p>An edit of the newest version is a new version: <code>varia fix</code> moves it, unless
+you mark it as a hotfix.</p>
+<p>An edit of an <strong>older</strong> version is different when newer versions run that
+code too. With <code>v1 ← v2</code>, where v2 does not override <code>total()</code>, editing
+<code>total()</code> in v1 changes v1 and v2. That is one of two things, and only you
+know which:</p>
+<ul>
+<li><strong>a fix for all of them</strong> (hotfix): the edit stays in v1 and reaches v1 and
+v2;</li>
+<li><strong>a new version of that method</strong>: the edit moves into a new v3 on top of v2,
+and users keep the old <code>total()</code> until v3 rolls out.</li>
+</ul>
+<p><code>varia fix</code> does not guess. It asks, and you answer in whichever way suits the
+moment:</p>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>How you answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>In the code</td>
+<td><code>// varia: hotfix PAY-12 wrong rounding</code> or <code>// varia: new</code> on the line above the member. It works everywhere: terminal, hook, CI, editor.</td>
+</tr>
+<tr>
+<td>Terminal</td>
+<td><code>varia fix</code> asks for each such edit: <code>[n] new version  [h] hotfix  [s] skip</code>.</td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>varia fix --new checkout@v1.total</code> or <code>--hotfix checkout@v1.total</code>.</td>
+</tr>
+<tr>
+<td>VS Code</td>
+<td><strong>Auto Variant</strong> shows a quick pick for each edit; <strong>Varia: Mark Edit of Shipped Code</strong> writes the comment.</td>
+</tr>
+<tr>
+<td>AI agents</td>
+<td><code>varia_fix</code> returns the edit in <code>questions</code>; the agent asks you and calls again with <code>new</code> or <code>hotfix</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>A <code>// varia: new</code> comment is consumed: it does not move into the new variant.
+A <code>// varia: hotfix</code> comment stays, as the record of the fix in the code and
+in <code>git blame</code>. A comment counts only in the change that adds it: the next
+edit of the same member is a new question.</p>
+<h3 id="what-super-changes">What <code>super</code> changes</h3>
+<p>A method that calls <code>super</code> runs code of the version below it. Moving it
+changes what <code>super</code> means, so <code>varia fix</code> checks every <code>super.x</code> call of an
+edit before moving it:</p>
+<ul>
+<li><strong>The newest overrides the member and calls <code>super.member()</code></strong> (v2 has
+<code>int total() =&gt; super.total() + 1;</code> and you edit v1's <code>total()</code>): the edit
+runs inside v2 too, but a new variant cannot change only the part v2
+inherits. Options: make the change in v2 (<code>varia fix</code> then moves it, rule
+18), or B.</li>
+<li><strong>The edit calls <code>super</code> of something the new variant would resolve to other
+code</strong> (you edit v2's <code>total()</code>, which calls <code>super.total()</code>, so on top of v2
+that call would reach v2's old <code>total()</code>): when v2 is the newest, the new
+variant becomes a copy of v2's file (its <code>super</code> stays v1). Otherwise
+<code>varia fix</code> stops: C.</li>
+</ul>
+<h2 id="the-moments">The moments</h2>
+<p><code>varia fix</code> runs at three moments; <code>varia check</code> is the gate.</p>
+<table>
+<thead>
+<tr>
+<th>Moment</th>
+<th>Command</th>
+<th>Compares with</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>While you work</strong></td>
+<td><code>varia fix</code></td>
+<td>the base</td>
+<td>Moves edits, asks on the terminal, never stages. Run it as often as you like.</td>
+</tr>
+<tr>
+<td><strong>Commit</strong></td>
+<td><code>varia fix --commit</code> (the hook of <code>varia init --hooks</code>)</td>
+<td>the base</td>
+<td>Only staged files. Stages what it moved and stops the commit so you review it; commit again and it passes. A staged file with changes not staged is refused.</td>
+</tr>
+<tr>
+<td><strong>Pull request</strong></td>
+<td><code>varia fix --pr</code></td>
+<td>the latest <code>origin/&lt;base_branch&gt;</code> (fetched)</td>
+<td>Renumbers variants whose id another branch merged first (rule 33), then moves edits.</td>
+</tr>
+<tr>
+<td><strong>CI</strong></td>
+<td><code>varia check</code> (<code>--pr</code> fetches first)</td>
+<td>the base</td>
+<td>Fails on any rule below that says &quot;fails&quot;. Writes nothing.</td>
+</tr>
+</tbody>
+</table>
+<p>The order of commands while working is in the guide:
+<a href="/docs/guides/command-order/">Command order while you work</a>.</p>
+<h2 id="the-cases">The cases</h2>
+<h3 id="what-counts-as-an-edit">What counts as an edit</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Change in a shipped variant</th>
+<th>Result</th>
+<th>Options</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Formatting or comments only (<code>dart format</code>, a doc comment)</td>
+<td>Not an edit.</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>owner</code>, <code>ticket</code>, <code>created</code>, <code>expires</code> in <code>@Variant</code></td>
+<td>Allowed.</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>status</code> forward: <code>dev</code> → <code>rollout</code> → <code>live</code> → <code>deprecated</code></td>
+<td>Allowed. Back to <code>dev</code> fails: release builds would drop it.</td>
+<td></td>
+</tr>
+<tr>
+<td>4</td>
+<td>The <code>id</code> or the <code>flag</code></td>
+<td>Fails: pins and remote config depend on them.</td>
+<td>Create another variant (A, C).</td>
+</tr>
+<tr>
+<td>5</td>
+<td>The file moved or renamed, the class the same</td>
+<td>Allowed. Imports elsewhere that follow the move are not edits. Moved and changed fails.</td>
+<td></td>
+</tr>
+<tr>
+<td>6</td>
+<td>The variant deleted</td>
+<td>Only when deprecated, not the default, not pinned and not imported (<code>varia cleanup</code> says when). Otherwise fails.</td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td>Generated files (<code>varia.g.dart</code>, the manifest)</td>
+<td>Ignored.</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="where-the-edit-is">Where the edit is</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Edited</th>
+<th>Result</th>
+<th>Options</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8</td>
+<td>The branch variant</td>
+<td>Free.</td>
+<td></td>
+</tr>
+<tr>
+<td>9</td>
+<td>A <code>dev</code> variant already at the base (another pull request, not shipped)</td>
+<td>Free.</td>
+<td></td>
+</tr>
+<tr>
+<td>10</td>
+<td>The contract (<code>@Feature</code>)</td>
+<td>A new member with a body: allowed. A new abstract member, a changed or removed member, or a new class declaration: fails, since every shipped variant implements it.</td>
+<td>Give the member a body; B with <code>--hotfix feature@contract</code>.</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Another file in the variant's <code>vN/</code> folder</td>
+<td>Protected like the class. <code>varia fix</code> copies the file into the new variant (as <code>varia fork</code>).</td>
+<td>A, B, C, D</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Shared code outside variants (services, models)</td>
+<td>Free, unless it matches <code>protected_paths</code>; then fails, and <code>varia fix</code> explains instead of moving it.</td>
+<td>New code in a new file; B with <code>--hotfix path:&lt;file&gt;</code>; D</td>
+</tr>
+<tr>
+<td>13</td>
+<td>A <code>deprecated</code> variant</td>
+<td>Fails. It gets no new version.</td>
+<td>B, D</td>
+</tr>
+</tbody>
+</table>
+<h3 id="what-kind-of-change-versions-without-a-chain">What kind of change (versions without a chain)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Change</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>14</td>
+<td>The body of a public method, getter or setter</td>
+<td>The new variant extends the edited one and overrides just that member.</td>
+</tr>
+<tr>
+<td>15</td>
+<td>A new method</td>
+<td>Added to the new variant the same way.</td>
+</tr>
+<tr>
+<td>16</td>
+<td>A method removed</td>
+<td>Inheritance cannot remove: the new variant is a copy of the file without it.</td>
+</tr>
+<tr>
+<td>17</td>
+<td>A field, the constructor, a private or static member, or code outside the class</td>
+<td>The new variant is a copy of the whole file with the change.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="which-version-was-edited">Which version was edited</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Edited</th>
+<th>Result</th>
+<th>Options</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>18</td>
+<td>The newest</td>
+<td>A new variant from it (rules 14 to 17).</td>
+<td>A, B, C, D</td>
+</tr>
+<tr>
+<td>19</td>
+<td>An older version, and the newest inherits the member</td>
+<td><code>varia fix</code> asks: hotfix or new version. New: the new variant extends the <strong>newest</strong> and overrides the member.</td>
+<td>A with <code>new</code>, B, D</td>
+</tr>
+<tr>
+<td>20</td>
+<td>An older version, but the newest overrides the member on its own</td>
+<td>The edit never reaches the newest: likely a fix of the older one. <code>varia fix</code> asks, and only hotfix fits.</td>
+<td>B, C, D</td>
+</tr>
+<tr>
+<td>21</td>
+<td>An older version without a chain (the newest is a full copy)</td>
+<td>Same as 20. When the newest has the same code for that member, <code>new</code> makes the change on top of the newest.</td>
+<td>B, A with <code>new</code> when the code is the same, C, D</td>
+</tr>
+<tr>
+<td>22</td>
+<td>A version in the middle of the chain</td>
+<td>Rules 19 and 20.</td>
+<td></td>
+</tr>
+<tr>
+<td>23</td>
+<td>A change beyond methods (rule 17) in a version others extend</td>
+<td>Stops: a copy would lose what the versions above it change.</td>
+<td>Make the change in the newest; <code>varia flatten</code> first; B</td>
+</tr>
+<tr>
+<td>24</td>
+<td>There is a <code>dev</code> v4 from another pull request, and you edit v3</td>
+<td>The new variant comes from the newest shipped (v3) and takes the next free id (v5).</td>
+<td></td>
+</tr>
+<tr>
+<td>25</td>
+<td>The default is not the newest (v2 live default, v3 in rollout), and you edit v2</td>
+<td>Rules 19 and 20, on top of the newest shipped (v3).</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="several-commits-in-one-branch">Several commits in one branch</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Situation</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>26</td>
+<td>The first commit that edits shipped code</td>
+<td>Creates the branch variant and turns its flag on in the dev environment.</td>
+</tr>
+<tr>
+<td>27</td>
+<td>Later commits that edit shipped code again</td>
+<td>Go into the same branch variant, never a new one.</td>
+</tr>
+<tr>
+<td>28</td>
+<td>The branch has two <code>dev</code> variants of the feature (v4, v5)</td>
+<td>The edits go to the newest of them (v5).</td>
+</tr>
+<tr>
+<td>29</td>
+<td>The branch variant already changed that member, and you edit it again in the shipped one</td>
+<td>Stops: edit it in the branch variant.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="several-edits-in-one-pull-request">Several edits in one pull request</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Situation</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>30</td>
+<td>Different members edited in different versions of one feature</td>
+<td>All in one new variant, each member by rules 18 to 21.</td>
+</tr>
+<tr>
+<td>31</td>
+<td>The same member edited in two versions</td>
+<td>Stops: keep the edit in one of them.</td>
+</tr>
+<tr>
+<td>32</td>
+<td>Several features</td>
+<td>One new variant per feature. What can move moves; the rest is listed, and the command fails.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="team-and-merge">Team and merge</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Situation</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>33</td>
+<td>Two pull requests make v4 of the same feature</td>
+<td><code>check</code> compares new variants with the tip of <code>base_branch</code> and fails on the second; <code>varia fix --pr</code> renumbers it to the next free id (<code>varia rename</code>).</td>
+</tr>
+<tr>
+<td>34</td>
+<td>A chain of 3 or more variants</td>
+<td><code>check</code> suggests <code>varia flatten</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="how-the-new-variant-is-made">How the new variant is made</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>35</td>
+<td>It follows the layout of the variant it extends: its own <code>vN/</code> folder, or a file beside it.</td>
+</tr>
+<tr>
+<td>36</td>
+<td>Its id is the next after every id at the base, in the branch, on <code>base_branch</code> now, and every id deleted from the feature's folder (git history). An id, and its flag, is never reused.</td>
+</tr>
+<tr>
+<td>37</td>
+<td><code>created</code> is today, the ticket comes from the branch name, the owner from the edited variant. Its flag is turned on in the dev environment.</td>
+</tr>
+<tr>
+<td>38</td>
+<td>In the commit moment it stages the result and stops the commit for review.</td>
+</tr>
+</tbody>
+</table>
+</article>
+</main>
+</div>
+</body>
+</html>

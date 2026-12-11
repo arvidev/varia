@@ -11,6 +11,11 @@ export interface VariantInfo {
   isDefault: boolean;
   minAppVersion: string | null;
   maxAppVersion: string | null;
+  owner?: string | null;
+  ticket?: string | null;
+  expires?: string | null;
+  expired?: boolean;
+  inRelease?: boolean;
 }
 
 export interface FeatureInfo {
@@ -115,9 +120,33 @@ export function describeVariant(variant: VariantInfo): string {
     variant.flag ? `flag ${variant.flag}` : undefined,
     variant.minAppVersion ? `app ≥${variant.minAppVersion}` : undefined,
     variant.maxAppVersion ? `app <${variant.maxAppVersion}` : undefined,
+    variant.owner ?? undefined,
+    variant.ticket ?? undefined,
+    variant.expired ? `expired ${variant.expires}` : undefined,
+    variant.inRelease === false ? 'not in release' : undefined,
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+/** The class declared at or before [offset] of a Dart [source]. */
+export function classAtOffset(source: string, offset: number): string | undefined {
+  const pattern =
+    /(?:^|\n)[ \t]*(?:(?:abstract|base|final|sealed|interface|mixin)\s+)*class\s+([A-Za-z_]\w*)/g;
+  let found: string | undefined;
+  for (const match of source.matchAll(pattern)) {
+    if ((match.index ?? 0) > offset) break;
+    found = match[1];
+  }
+  return found;
+}
+
+/** `checkout_page` for `CheckoutPage`. */
+export function snakeCase(name: string): string {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1_$2')
+    .toLowerCase();
 }
 
 export function describeEnvironments(feature: FeatureInfo): string {

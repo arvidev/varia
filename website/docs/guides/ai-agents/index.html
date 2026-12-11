@@ -22,12 +22,17 @@
 Copilot, Codex...) the tools of Varia. The agent sees which versions are
 shipped, creates the next one instead of editing them (<code>varia_variant</code>,
 <code>varia_fork</code>), runs the same check as CI (<code>varia_check</code>), searches this guide,
-and switches versions and flags in the running app. Install the command and
-register it in the agent:</p>
-<pre><code class="language-bash">dart pub global activate varia_cli
+and switches versions and flags in the running app. Register it in the MCP
+configuration at the root of the app (<code>.mcp.json</code>, <code>.cursor/mcp.json</code>); it
+runs the <code>varia_cli</code> of the project, installed in step 1:</p>
+<pre><code class="language-json">{&quot;mcpServers&quot;: {&quot;varia&quot;: {&quot;command&quot;: &quot;dart&quot;, &quot;args&quot;: [&quot;run&quot;, &quot;varia_cli:varia&quot;, &quot;mcp&quot;]}}}
 </code></pre>
-<pre><code class="language-json">{&quot;mcpServers&quot;: {&quot;varia&quot;: {&quot;command&quot;: &quot;varia&quot;, &quot;args&quot;: [&quot;mcp&quot;, &quot;--project&quot;, &quot;/path/to/app&quot;]}}}
-</code></pre>
+<p>For a global configuration, or an app in a subfolder of the repository, use
+the installed command instead (<code>dart pub global activate varia_cli</code>):
+<code>{&quot;command&quot;: &quot;varia&quot;, &quot;args&quot;: [&quot;mcp&quot;, &quot;--project&quot;, &quot;/path/to/app&quot;]}</code>. The
+configuration for each agent (Claude Code, Claude Desktop, VS Code, Cursor,
+Gemini CLI, Antigravity, Codex, JetBrains, Zed, Windsurf) is in the
+<a href="/tools/mcp/#register-it">MCP server reference</a>.</p>
 <p><code>varia init --skills</code> also writes a skill that teaches agents to change code
 by addition. Every tool: <a href="/tools/mcp/">MCP server reference</a>.</p>
 </article>

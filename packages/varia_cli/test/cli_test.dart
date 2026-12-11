@@ -255,7 +255,7 @@ class B extends Checkout {}
       write('lib/features/checkout/v1/checkout_v1.dart', v1(title: 'Fixed'));
       final (code, out) = await varia(['check', '--allow', 'checkout@v1']);
       expect(code, 0, reason: out);
-      expect(out, contains('allowed edit to checkout@v1'));
+      expect(out, contains('hotfix checkout@v1'));
     });
 
     test('removing a live variant fails, a deprecated one passes', () async {
@@ -297,7 +297,7 @@ class B extends Checkout {}
       final (code, out) = await varia(['variant', 'checkout', '--from', 'v1']);
       expect(code, 0, reason: out);
       final created = read('lib/features/checkout/v3/checkout_v3.dart');
-      expect(created, contains("@Variant('v3', flag: 'checkout_v3')"));
+      expect(created, contains("@Variant('v3', flag: 'checkout_v3', created: '"));
       expect(created, contains('class CheckoutV3'));
       expect(created, isNot(contains('isDefault')));
       expect(created, contains("import '../v1/helper.dart';"));
@@ -454,7 +454,7 @@ class CheckoutV5 extends CheckoutEntry {
       expect(code, 1);
       expect(out, contains('✗ lib/core/api.dart: protected path edited '
           '(protected_paths: lib/core/**)'));
-      expect(out, contains('--allow path:lib/core/api.dart'));
+      expect(out, contains('--hotfix path:lib/core/api.dart'));
     });
 
     test('deleting shared code fails, adding new files is fine', () async {
@@ -481,7 +481,7 @@ class CheckoutV5 extends CheckoutEntry {
       var (code, out) =
           await varia(['check', '--allow', 'path:lib/core/api.dart']);
       expect(code, 0, reason: out);
-      expect(out, contains('allowed edit to protected path lib/core/api.dart'));
+      expect(out, contains('hotfix of protected path lib/core/api.dart'));
       (code, out) = await varia(['check', '--allow', 'path:lib/core/**']);
       expect(code, 0, reason: out);
     });
@@ -590,7 +590,7 @@ class CheckoutV5 extends CheckoutEntry {
       expect(Directory(p.join(repo.path, 'lib/features/checkout/v3')).existsSync(),
           isFalse);
       final entry = read('lib/features/checkout/v4/checkout_v4.dart');
-      expect(entry, contains("@Variant('v4', flag: 'checkout_v4')"));
+      expect(entry, contains("@Variant('v4', flag: 'checkout_v4', created: '"));
       expect(entry, contains('class CheckoutV4 extends CheckoutEntry'));
       expect(entry, contains("import '../v1/helper.dart';"));
       expect(read('lib/features/checkout/v4/widgets/badge.dart'),

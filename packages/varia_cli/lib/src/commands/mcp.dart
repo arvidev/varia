@@ -15,8 +15,9 @@ class McpCommand extends VariaCommand {
     argParser
       ..addOption('project',
           valueHelp: 'dir',
-          help: 'The project, where varia.yaml is (default: the current '
-              'folder).')
+          help: 'The project, where varia.yaml is. Default: the current '
+              'folder or the nearest parent with varia.yaml, else '
+              r'$CLAUDE_PROJECT_DIR.')
       ..addOption('vm-service',
           valueHelp: 'uri',
           help: 'The VM service of a running app (the URI flutter run '
@@ -39,7 +40,7 @@ class McpCommand extends VariaCommand {
   Future<int> run() async {
     final project = argResults!['project'] as String?;
     final directory =
-        project == null ? root : p.normalize(p.join(root, project));
+        project == null ? findProject(root) : p.normalize(p.join(root, project));
     if (!Directory(directory).existsSync()) {
       usageException('--project $directory does not exist');
     }
@@ -51,6 +52,19 @@ class McpCommand extends VariaCommand {
     }
     return runMcp(directory, vmService: parsed);
   }
+}
+
+/// Where the project of [start] is: [start] or its nearest parent with a
+/// `varia.yaml`, else `$CLAUDE_PROJECT_DIR` (set by Claude Code), else
+/// [start]. Agents start servers in different folders; this finds the app.
+String findProject(String start) {
+  for (var dir = p.normalize(p.absolute(start));; dir = p.dirname(dir)) {
+    if (File(p.join(dir, 'varia.yaml')).existsSync()) return dir;
+    if (p.dirname(dir) == dir) break;
+  }
+  final claude = Platform.environment['CLAUDE_PROJECT_DIR'];
+  if (claude != null && File(p.join(claude, 'varia.yaml')).existsSync()) return claude;
+  return start;
 }
 
 /// Serves the tools of `varia mcp` for the project at [root] over [input]

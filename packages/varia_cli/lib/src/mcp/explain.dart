@@ -51,10 +51,11 @@ const _topics = <String, _Topic>{
         'status is rollout, live or deprecated, or when a protected '
         'environment (protected_environments of varia.yaml, prd by default) '
         'pins it. Users are running it, so it is immutable.',
-    'Undo the change and create the next variant (varia_variant with '
-        '"from" the shipped one); make the change there and roll it out '
-        'with its flag. A real hotfix the user asked for passes with '
-        '--allow feature@id, explained in the pull request.',
+    'Call varia_fix: it moves the edit into a new variant on top of the '
+        'newest shipped one. Or undo it and use varia_variant. A fix of '
+        'what users run (hotfix), only when the user says so: a '
+        '// varia: hotfix <why> comment above the edited member, or '
+        '"hotfix": ["feature@id.member"].',
   ),
   'shipped-variant-removed': _Topic(
     'varia check',
@@ -70,7 +71,7 @@ const _topics = <String, _Topic>{
         'variants, as lib/core/**) was edited or deleted. A change there '
         'changes every variant that uses it. New files there are fine.',
     'Add the new code in a new file, or copy the file into a new variant '
-        'and change the copy. An intended change passes with --allow '
+        'and change the copy. An intended change passes with --hotfix '
         'path:<file>.',
   ),
   'manifest-stale': _Topic(
@@ -131,6 +132,45 @@ const _topics = <String, _Topic>{
         "resolves to v2 ('*' means any variant, the feature just on). "
         'Otherwise resolution goes on to the next candidate.',
     'Use it when a variant depends on a variant of another feature.',
+  ),
+  'contract-changed': _Topic(
+    'varia check',
+    'The contract (@Feature class) of a feature with shipped variants '
+        'changed in a way they feel: a member removed or changed, a new '
+        'abstract member (every shipped variant would have to implement '
+        'it), or the class declaration.',
+    'Add new members with a body (a default), keep existing ones as they '
+        'are. A change the user asked for: "hotfix": ["feature@contract"].',
+  ),
+  'id-collision': _Topic(
+    'varia check',
+    'A variant made in this branch has an id another branch merged into '
+        'base_branch first.',
+    'varia_fix with "moment": "pr" renumbers this branch\'s variant to the '
+        'next free id (ids are never reused, not even deleted ones).',
+  ),
+  'hotfix-or-new': _Topic(
+    'rule',
+    'An edit of an older shipped version that newer versions also run '
+        '(they inherit the member, or call super) means one of two things: '
+        'a fix for all of them (hotfix: the edit stays and reaches every '
+        'version listed in "reach"), or a new version (the edit moves into '
+        'a new variant on top of the newest). Only its author knows which. '
+        'An edit of the newest is a new version unless marked hotfix.',
+    'Ask the user. Then pass "new" or "hotfix" to varia_fix, or write '
+        '// varia: new or // varia: hotfix <why> above the member.',
+  ),
+  'moments': _Topic(
+    'concept',
+    'varia fix runs at three moments: dev (while working, against where '
+        'the branch started; asks on a terminal), commit (the pre-commit '
+        'hook of varia init --hooks: staged files only, stages the result '
+        'and stops the commit to review it) and pr (fetches base_branch, '
+        'compares with origin/<base_branch>, renumbers ids another branch '
+        'took first). varia check is the gate CI runs; varia check --pr '
+        'fetches first.',
+    'While working: varia_fix. Before a pull request: varia_fix with '
+        '"moment": "pr", then varia_check with "pr": true.',
   ),
   'thin-and-full': _Topic(
     'concept',

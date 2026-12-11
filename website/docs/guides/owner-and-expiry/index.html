@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner, ticket and expiry · Varia</title>
+<meta name="description" content="Optional, on the feature and on each version:">
+<link rel="canonical" href="https://varia.arvidev.com/docs/guides/owner-and-expiry/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/guides/owner-and-expiry/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/guides/owner-and-expiry/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="owner-ticket-and-expiry">Owner, ticket and expiry</h1>
+<p>Optional, on the feature and on each version:</p>
+<pre><code class="language-dart">@Feature('checkout', owner: 'payments')
+abstract class Checkout { ... }
+
+@Variant('v3', flag: 'checkout_v3', ticket: 'PAY-123', created: '2026-12-11')
+class CheckoutV3 extends Checkout { ... }
+</code></pre>
+<pre><code class="language-yaml"># varia.yaml
+default_lifetime: 90d          # a version should be the default or gone 90 days after created
+expired: warn                  # or fail: varia check fails in CI
+ticket_url: https://company.atlassian.net/browse/{ticket}
+</code></pre>
+<ul>
+<li><code>varia variant</code> and the auto variant fill <code>created</code> in, and take <code>ticket</code>
+from the branch name (<code>feature/PAY-123-new-checkout</code>).</li>
+<li>Without <code>created</code>, the date of the first commit of the file is used.
+<code>expires: '2027-03-01'</code> on a version overrides <code>default_lifetime</code>.</li>
+<li><code>status</code>, <code>report</code>, the VS Code extension, the debug panel and <code>varia mcp</code>
+show the owner, the ticket (as a link) and the expiry. <code>check</code> warns about
+expired versions (still in dev or rollout, or live but not the default), or
+fails with <code>expired: fail</code>.</li>
+</ul>
+</article>
+</main>
+</div>
+</body>
+</html>

@@ -15,3 +15,4 @@ varia-report.html
 
 # Local agent settings
 .claude/
+.env*

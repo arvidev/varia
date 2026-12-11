@@ -30,11 +30,12 @@ class $className extends CheckoutEntry {
 Future<TestBuilderResult> build(
   Map<String, String> files, {
   Map<String, Object>? outputs,
+  bool releaseFilter = true,
 }) async {
   final readerWriter = TestReaderWriter(rootPackage: 'app');
   await readerWriter.testing.loadIsolateSources(); // real package:varia
   return testBuilder(
-    VariaRegistryBuilder(),
+    VariaRegistryBuilder(releaseFilter: releaseFilter),
     {for (final e in files.entries) 'app|lib/${e.key}': e.value},
     rootPackage: 'app',
     readerWriter: readerWriter,
@@ -44,10 +45,11 @@ Future<TestBuilderResult> build(
 
 /// Both generated files: lib/varia.g.dart and lib/varia.manifest.json.
 Future<({String registry, Map<String, Object?> manifest})> generate(
-    Map<String, String> files) async {
+    Map<String, String> files,
+    {bool releaseFilter = true}) async {
   String? registry;
   String? manifest;
-  final result = await build(files, outputs: {
+  final result = await build(files, releaseFilter: releaseFilter, outputs: {
     'app|lib/varia.g.dart': predicate<List<int>>((bytes) {
       registry = utf8.decode(bytes);
       return true;
@@ -205,6 +207,101 @@ class Orphan {}
         }),
         contains('must not be abstract'),
       );
+    });
+  });
+
+  group('metadata', () {
+    test('owner, ticket and dates reach the registry and the manifest',
+        () async {
+      final out = await generate({
+        'features/checkout/checkout.dart': contract.replaceFirst(
+            "description: 'Checkout flow'",
+            "description: 'Checkout flow', owner: 'payments'"),
+        'features/checkout/v2/checkout_v2.dart': variant('v2', 'CheckoutV2',
+            args: ", status: VariantStatus.live, owner: 'growth', "
+                "ticket: 'PAY-123', created: '2026-12-11', "
+                "expires: '2027-03-01'"),
+      });
+      expect(out.registry, contains("owner: 'payments',"));
+      expect(
+          out.registry,
+          contains("owner: 'growth', ticket: 'PAY-123', "
+              "created: '2026-12-11', expires: '2027-03-01'"));
+      final feature = (out.manifest['features']! as List).single as Map;
+      expect(feature['owner'], 'payments');
+      final v2 = (feature['variants'] as List).single as Map;
+      expect(v2, containsPair('ticket', 'PAY-123'));
+      expect(v2, containsPair('created', '2026-12-11'));
+      expect(v2, containsPair('expires', '2027-03-01'));
+    });
+
+    test('a date that is not yyyy-mm-dd fails the build', () async {
+      final result = await build({
+        'features/checkout/checkout.dart': contract,
+        'features/checkout/v1/checkout_v1.dart':
+            variant('v1', 'CheckoutV1', args: ", created: '11/12/2026'"),
+      });
+      expect(result.succeeded, isFalse);
+      expect(result.errors.join('\n'),
+          contains('created of CheckoutV1 must be a date as 2026-12-11'));
+    });
+  });
+
+  group('release builds', () {
+    final files = {
+      'features/checkout/checkout.dart': contract,
+      'features/checkout/v1/checkout_v1.dart': variant('v1', 'CheckoutV1',
+          args: ', status: VariantStatus.deprecated'),
+      'features/checkout/v2/checkout_v2.dart': variant('v2', 'CheckoutV2',
+          args: ', isDefault: true, status: VariantStatus.live'),
+      'features/checkout/v3/checkout_v3.dart': variant('v3', 'CheckoutV3'),
+    };
+
+    test('leave out dev variants and retired ones', () async {
+      final out = (await generate(files)).registry;
+      expect(out, contains("const _release = bool.fromEnvironment('dart.vm.product');"));
+      expect(out, contains("!_release || bool.fromEnvironment('VARIA_INCLUDE_DEV')"));
+      expect(out, contains("!_release || bool.fromEnvironment('VARIA_INCLUDE_RETIRED')"));
+      expect(out, contains("if (_includeRetired) VariantDefinition('v1'"));
+      expect(out, contains("      VariantDefinition('v2'"));
+      expect(out, contains("if (_includeDev) VariantDefinition('v3'"));
+    });
+
+    test('a deprecated default stays', () async {
+      final out = (await generate({
+        'features/checkout/checkout.dart': contract,
+        'features/checkout/v1/checkout_v1.dart': variant('v1', 'CheckoutV1',
+            args: ', isDefault: true, status: VariantStatus.deprecated'),
+      }))
+          .registry;
+      expect(out, isNot(contains('_include')));
+      expect(out, isNot(contains('_release')));
+    });
+
+    test('release_filter: false keeps every variant', () async {
+      final out = (await generate(files, releaseFilter: false)).registry;
+      expect(out, isNot(contains('_include')));
+    });
+
+    test('a variant that extends another variant belongs to its feature',
+        () async {
+      final out = (await generate({
+        'features/checkout/checkout.dart': contract,
+        'features/checkout/v2/checkout_v2.dart': variant('v2', 'CheckoutV2',
+            args: ', status: VariantStatus.live'),
+        'features/checkout/v3/checkout_v3.dart': '''
+import 'package:varia/varia.dart';
+import '../v2/checkout_v2.dart';
+
+@Variant('v3', flag: 'checkout_v3')
+class CheckoutV3 extends CheckoutV2 {
+  @override
+  String title() => 'v3';
+}
+''',
+      }))
+          .registry;
+      expect(out, contains("VariantDefinition('v3', (_) => i2.CheckoutV3()"));
     });
   });
 }

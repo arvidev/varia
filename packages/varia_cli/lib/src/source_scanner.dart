@@ -9,6 +9,7 @@ class SourceFeature {
     required this.typeName,
     required this.path,
     this.description,
+    this.owner,
     this.idIsLiteral = true,
   });
 
@@ -21,6 +22,9 @@ class SourceFeature {
   final String typeName;
   final String path;
   final String? description;
+
+  /// The team or person that owns the feature.
+  final String? owner;
 }
 
 /// A `@Variant` found in source.
@@ -42,6 +46,10 @@ class SourceVariant {
     Map<String, List<String>>? requires,
     this.idIsLiteral = true,
     this.featureId,
+    this.owner,
+    this.ticket,
+    this.created,
+    this.expires,
   }) : requires = requires ?? parseRequiresSource(requiresSource);
 
   /// The id; for a non-literal id (`@Variant(kV2)`) the expression, until the
@@ -75,6 +83,22 @@ class SourceVariant {
   /// Filled in by [ProjectScan] once features are known.
   String? featureId;
 
+  /// Who owns it, when the annotation says (else the feature owner).
+  final String? owner;
+
+  /// The ticket of the change, as `PAY-123`.
+  final String? ticket;
+
+  /// `created:` of the annotation, `yyyy-mm-dd`.
+  final String? created;
+
+  /// `expires:` of the annotation, `yyyy-mm-dd`.
+  final String? expires;
+
+  /// The variant class this one extends (a variant made of overrides), set
+  /// by [ProjectScan]; `null` when it extends the contract.
+  String? parentClass;
+
   /// This variant with the values the generator resolved (constants included).
   SourceVariant resolved({
     required String id,
@@ -85,6 +109,10 @@ class SourceVariant {
     required bool isDefault,
     required VariantStatus status,
     required Map<String, List<String>> requires,
+    String? owner,
+    String? ticket,
+    String? created,
+    String? expires,
   }) =>
       SourceVariant(
         id: id,
@@ -103,6 +131,10 @@ class SourceVariant {
         requires: requires,
         idIsLiteral: idIsLiteral,
         featureId: featureId,
+        owner: owner,
+        ticket: ticket,
+        created: created,
+        expires: expires,
       );
 }
 
@@ -160,6 +192,7 @@ class SourceScanner {
           typeName: className,
           path: path,
           description: _namedString(args, 'description'),
+          owner: _namedString(args, 'owner'),
           idIsLiteral: literal != null,
         ));
       } else {
@@ -183,6 +216,10 @@ class SourceScanner {
           ),
           requiresSource: _requires(args),
           idIsLiteral: literal != null,
+          owner: _namedString(args, 'owner'),
+          ticket: _namedString(args, 'ticket'),
+          created: _namedString(args, 'created'),
+          expires: _namedString(args, 'expires'),
         ));
       }
     }

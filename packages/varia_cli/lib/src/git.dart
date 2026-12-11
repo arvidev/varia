@@ -76,6 +76,85 @@ class Git {
     return files;
   }
 
+  /// The day each of [paths] was added (`yyyy-mm-dd`), from the history;
+  /// files never committed are left out.
+  Future<Map<String, String>> createdDates(List<String> paths) async {
+    if (paths.isEmpty) return const {};
+    final out = await run([
+      'log', '--diff-filter=A', '--relative', '--format=@%as', '--name-only',
+      '--', ...paths,
+    ], allowFailure: true);
+    final dates = <String, String>{};
+    String? date;
+    for (final line in out.split('\n')) {
+      if (line.startsWith('@')) {
+        date = line.substring(1);
+      } else if (line.isNotEmpty && date != null) {
+        dates[line] = date; // older commits come later: the first add wins
+      }
+    }
+    return dates;
+  }
+
+  /// The current branch, `null` when detached or outside a repository.
+  Future<String?> branch() async {
+    final out = (await run(['branch', '--show-current'], allowFailure: true)).trim();
+    return out.isEmpty ? null : out;
+  }
+
+  /// Whether [ref] names a commit.
+  Future<bool> exists(String ref) async =>
+      (await run(['rev-parse', '--verify', '-q', '$ref^{commit}'],
+              allowFailure: true))
+          .trim()
+          .isNotEmpty;
+
+  /// Where the current branch left [baseBranch] (`origin/<baseBranch>` when
+  /// it exists): the base a pull request is compared with. `HEAD` when there
+  /// is no such branch.
+  Future<String> forkPoint(String baseBranch) async {
+    for (final ref in ['origin/$baseBranch', baseBranch]) {
+      if (!await exists(ref)) continue;
+      final base = (await run(['merge-base', 'HEAD', ref], allowFailure: true)).trim();
+      if (base.isNotEmpty) return base;
+    }
+    return 'HEAD';
+  }
+
+  /// Paths staged for the next commit (relative to the root).
+  Future<Set<String>> staged() async => _names(
+      await run(['diff', '--cached', '--relative', '--name-only'], allowFailure: true));
+
+  /// Paths with changes not staged yet.
+  Future<Set<String>> unstaged() async =>
+      _names(await run(['diff', '--relative', '--name-only'], allowFailure: true));
+
+  static Set<String> _names(String out) =>
+      {for (final l in out.split('\n')) if (l.trim().isNotEmpty) l.trim()};
+
+  /// `git fetch origin <branch>`; whether it worked.
+  Future<bool> fetch(String branch) async {
+    final r = await Process.run('git', ['fetch', '-q', 'origin', branch],
+        workingDirectory: root);
+    return r.exitCode == 0;
+  }
+
+  /// Variant ids that once existed under [dir] and were deleted: taken from
+  /// deleted paths named after them (`v2/...` or `..._v2.dart`), so a new
+  /// variant never reuses the id (and flag) of an old one.
+  Future<Set<String>> retiredIds(String dir) async {
+    final out = await run(
+        ['log', '--diff-filter=D', '--relative', '--format=', '--name-only', '--', dir],
+        allowFailure: true);
+    final ids = <String>{};
+    for (final line in out.split('\n')) {
+      for (final m in RegExp(r'(?:^|/)(v\d+)/|_(v\d+)\.dart$').allMatches(line)) {
+        ids.add(m[1] ?? m[2]!);
+      }
+    }
+    return ids;
+  }
+
   /// Files changed between [ref] and the working tree.
   Future<List<FileChange>> diff(String ref, List<String> dirs) async {
     final out = await run(['diff', '--relative', '--name-status', '-M', ref, '--', ...dirs]);

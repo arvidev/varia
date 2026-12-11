@@ -26,8 +26,8 @@ or from the Extensions view of VS Code (search &quot;varia&quot;). It turns on i
 workspace with a <code>varia.yaml</code>.</p>
 <h2 id="the-varia-panel">The Varia panel</h2>
 <p>A <strong>Varia</strong> icon in the activity bar opens two views.</p>
-<p><strong>Features</strong>: every feature, its variants with status, flag, app version range
-and the environments that pin it. Click a variant to open its file.</p>
+<p><strong>Features</strong>: every feature, its variants with status, flag, app version range,
+the environments that pin it, the owner, the ticket and the expiry. Click a variant to open its file.</p>
 <p><strong>Running app</strong>: shows up when a Dart or Flutter app runs in debug from VS
 Code (F5). It lists, live, which variant each feature uses, why, and every
 flag with its value. Click a feature or a flag to override it in the running
@@ -63,6 +63,26 @@ set up.</p>
 <td><strong>Cleanup Report</strong></td>
 <td>Trash icon of the panel</td>
 <td><code>varia cleanup</code>: what can be deleted or deprecated.</td>
+</tr>
+<tr>
+<td><strong>Varia: Turn Class into Feature…</strong></td>
+<td>Right-click a class in the editor</td>
+<td><code>varia feature</code>: the class becomes a feature; asks the id and whether it already runs in production.</td>
+</tr>
+<tr>
+<td><strong>Varia: Turn Class into Variant…</strong></td>
+<td>Right-click a class in the editor</td>
+<td><code>varia adopt</code>: the class becomes a variant of the feature you pick.</td>
+</tr>
+<tr>
+<td><strong>Auto Variant</strong></td>
+<td>Wand icon of the panel, or the button when Check fails</td>
+<td><code>varia fix</code>: edits of shipped variants move into a new variant. An edit of an older version that newer ones also run shows a quick pick: hotfix (it stays, for every version listed) or new version.</td>
+</tr>
+<tr>
+<td><strong>Varia: Mark Edit of Shipped Code</strong></td>
+<td>Right-click a member in the editor</td>
+<td>Writes <code>// varia: hotfix &lt;why&gt;</code> or <code>// varia: new</code> above it, so <code>varia fix</code> and <code>varia check</code> know what the edit is (<a href="/docs/rules/">edit rules</a>).</td>
 </tr>
 <tr>
 <td><strong>Init</strong></td>

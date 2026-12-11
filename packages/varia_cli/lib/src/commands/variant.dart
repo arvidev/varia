@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../git.dart';
 import '../imports.dart';
+import '../lifecycle.dart';
 import '../source_scanner.dart';
 import 'base.dart';
 
@@ -51,17 +53,21 @@ class VariantCommand extends VariaCommand {
         ? variants.last
         : variants.firstWhere((v) => v.id == fromId,
             orElse: () => usageException('Unknown variant "$featureId@$fromId".'));
-    final newId = (argResults!['id'] as String?) ?? nextId(variants.map((v) => v.id));
+    final newId = (argResults!['id'] as String?) ??
+        await nextFreeId(root, scan.feature(featureId)!, variants.map((v) => v.id));
     if (variants.any((v) => v.id == newId)) {
       usageException('Variant "$featureId@$newId" already exists.');
     }
     final flag = (argResults!['flag'] as String?) ?? '${featureId}_$newId';
+    final ticket = ticketFromBranch(await Git(root).branch(), loadProject().config);
     final plan = planVariantCopy(
       root: root,
       source: source,
       newId: newId,
       flag: flag,
       full: argResults!['full'] as bool,
+      created: today(),
+      ticket: ticket,
     );
 
     for (final entry in plan.entries) {
@@ -94,6 +100,11 @@ class VariantCommand extends VariaCommand {
   }
 }
 
+/// [nextId] that also skips the ids of variants deleted from the folder of
+/// [feature] (found in git history): an id, and its flag, is never reused.
+Future<String> nextFreeId(String root, SourceFeature feature, Iterable<String> ids) async =>
+    nextId([...ids, ...await Git(root).retiredIds(p.dirname(feature.path))]);
+
 /// Next id after the highest numbered one: v1, v2 → v3.
 String nextId(Iterable<String> ids) {
   var highest = 0;
@@ -123,6 +134,8 @@ Map<String, String> planVariantCopy({
   required String newId,
   required String flag,
   bool full = false,
+  String? created,
+  String? ticket,
 }) {
   final file = source.path;
   final dir = p.dirname(file);
@@ -147,6 +160,8 @@ Map<String, String> planVariantCopy({
     newId: newId,
     newClass: newClass,
     flag: flag,
+    created: created,
+    ticket: ticket,
   );
   plan[annotationFile] = full
       ? rewritten
@@ -173,6 +188,8 @@ String rewriteVariantSource(
   required String newId,
   required String newClass,
   required String flag,
+  String? created,
+  String? ticket,
 }) {
   final args = [
     "'$newId'",
@@ -180,6 +197,9 @@ String rewriteVariantSource(
     if (source.minAppVersion != null) "minAppVersion: '${source.minAppVersion}'",
     if (source.maxAppVersion != null) "maxAppVersion: '${source.maxAppVersion}'",
     if (source.requiresSource != null) 'requires: ${source.requiresSource}',
+    if (source.owner != null) "owner: '${source.owner}'",
+    if (ticket != null) "ticket: '$ticket'",
+    if (created != null) "created: '$created'",
   ];
   final annotation = args.join(', ').length > 60
       ? '@Variant(\n  ${args.join(',\n  ')},\n)'

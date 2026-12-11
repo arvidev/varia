@@ -439,4 +439,29 @@ features:
       expect(range.allows(AppVersion.parse('3.9.9')), isFalse);
     });
   });
+
+  group('release builds', () {
+    test('a feature whose variants were all left out is off', () {
+      final varia = Varia(features: [
+        FeatureDefinition<_Draft>('draft', variants: const []),
+      ]);
+      expect(varia.resolve('draft').isOff, isTrue);
+      expect(varia.maybeGet<_Draft>(), isNull);
+    });
+
+    test('variants carry owner, ticket and dates', () {
+      final variant = VariantDefinition<Object>('v2', (_) => Object(),
+          owner: 'payments', ticket: 'PAY-1', created: '2026-12-11',
+          expires: '2027-03-01');
+      final feature = FeatureDefinition<Object>('checkout',
+          owner: 'growth', variants: [variant]);
+      expect(feature.owner, 'growth');
+      expect(variant.owner, 'payments');
+      expect(variant.ticket, 'PAY-1');
+      expect(variant.created, '2026-12-11');
+      expect(variant.expires, '2027-03-01');
+    });
+  });
 }
+
+abstract class _Draft {}

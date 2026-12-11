@@ -18,6 +18,12 @@ class VariaConfig {
     this.environmentsDir = 'varia/environments',
     this.protectedEnvironments = const ['prd'],
     this.protectedPaths = const [],
+    this.ticketUrl,
+    this.ticketPattern = r'[A-Z][A-Z0-9]+-\d+',
+    this.expired = 'warn',
+    this.defaultLifetime,
+    this.baseBranch = 'main',
+    this.devEnvironment = 'dev',
   });
 
   factory VariaConfig.parse(String source) {
@@ -34,6 +40,21 @@ class VariaConfig {
           doc['environments_dir']?.toString() ?? 'varia/environments',
       protectedEnvironments: list('protected_environments') ?? const ['prd'],
       protectedPaths: list('protected_paths') ?? const [],
+      ticketUrl: doc['ticket_url']?.toString(),
+      ticketPattern:
+          doc['ticket_pattern']?.toString() ?? r'[A-Z][A-Z0-9]+-\d+',
+      expired: switch (doc['expired']?.toString()) {
+        null || 'warn' => 'warn',
+        'fail' => 'fail',
+        final other => throw FormatException(
+            'varia.yaml: expired must be warn or fail, not "$other"'),
+      },
+      defaultLifetime: switch (doc['default_lifetime']) {
+        null => null,
+        final value => parseLifetime('$value'),
+      },
+      baseBranch: doc['base_branch']?.toString() ?? 'main',
+      devEnvironment: doc['dev_environment']?.toString() ?? 'dev',
     );
   }
 
@@ -44,6 +65,42 @@ class VariaConfig {
   /// Glob patterns of shared code (e.g. `lib/core/**`) that `varia check`
   /// treats as shipped: editing or deleting files there fails the check.
   final List<String> protectedPaths;
+
+  /// The link of a ticket, with `{ticket}` in place of its id.
+  final String? ticketUrl;
+
+  /// How to find a ticket id in the branch name (`feature/PAY-123-x`).
+  final String ticketPattern;
+
+  /// What an expired variant does to `varia check`: `warn` or `fail`.
+  final String expired;
+
+  /// How long a variant may stay before it should be the default or gone,
+  /// counted from its creation; `null` when variants do not expire.
+  final Duration? defaultLifetime;
+
+  /// The branch pull requests merge into: `varia check` compares with the
+  /// point the current branch left it.
+  final String baseBranch;
+
+  /// The environment where the auto variant turns on the new variant.
+  final String devEnvironment;
+
+  /// The URL of [ticket], when [ticketUrl] is set.
+  String? linkOf(String? ticket) => ticket == null || ticketUrl == null
+      ? null
+      : ticketUrl!.replaceAll('{ticket}', ticket);
+}
+
+/// `90d`, `12w` or `6m` (30 days each) as a [Duration].
+Duration parseLifetime(String value) {
+  final match = RegExp(r'^(\d+)\s*([dwm])$').firstMatch(value.trim());
+  if (match == null) {
+    throw FormatException(
+        'varia.yaml: default_lifetime must be as 90d, 12w or 6m, not "$value"');
+  }
+  final n = int.parse(match[1]!);
+  return Duration(days: n * switch (match[2]) { 'w' => 7, 'm' => 30, _ => 1 });
 }
 
 /// Where varia_generator writes the manifest, relative to the project root.
@@ -87,6 +144,7 @@ class VariaManifest {
             type: f['type']! as String,
             path: str(f['path']),
             description: str(f['description']),
+            owner: str(f['owner']),
             variants: [
               for (final v in (f['variants']! as List).cast<Map<String, Object?>>())
                 ManifestVariant(
@@ -102,6 +160,10 @@ class VariaManifest {
                     for (final e in ((v['requires'] as Map?) ?? const {}).entries)
                       '${e.key}': [for (final x in e.value as List) '$x'],
                   },
+                  owner: str(v['owner']),
+                  ticket: str(v['ticket']),
+                  created: str(v['created']),
+                  expires: str(v['expires']),
                 ),
             ],
           ),
@@ -132,12 +194,14 @@ class ManifestFeature {
     required this.path,
     required this.description,
     required this.variants,
+    this.owner,
   });
 
   final String id;
   final String type;
   final String? path;
   final String? description;
+  final String? owner;
   final List<ManifestVariant> variants;
 }
 
@@ -152,6 +216,10 @@ class ManifestVariant {
     required this.isDefault,
     required this.status,
     required this.requires,
+    this.owner,
+    this.ticket,
+    this.created,
+    this.expires,
   });
 
   final String id;
@@ -163,6 +231,10 @@ class ManifestVariant {
   final bool isDefault;
   final VariantStatus status;
   final Map<String, List<String>> requires;
+  final String? owner;
+  final String? ticket;
+  final String? created;
+  final String? expires;
 }
 
 /// Features and variants found in a set of source files. With a fresh
@@ -195,6 +267,7 @@ class ProjectScan {
           typeName: feature.typeName,
           path: feature.path,
           description: known.description,
+          owner: known.owner,
           idIsLiteral: feature.idIsLiteral,
         ));
       } else if (feature.idIsLiteral) {
@@ -218,6 +291,10 @@ class ProjectScan {
           isDefault: v.isDefault,
           status: v.status,
           requires: v.requires,
+          owner: v.owner,
+          ticket: v.ticket,
+          created: v.created,
+          expires: v.expires,
         ));
         continue;
       }
@@ -228,11 +305,35 @@ class ProjectScan {
       final matches = variant.supertypes.where(byType.containsKey).toList();
       if (matches.length == 1) {
         variant.featureId = byType[matches.single]!.id;
-      } else {
+      } else if (matches.isNotEmpty) {
         warnings.add('${variant.path}: ${variant.className} must implement '
             'exactly one @Feature type (found ${matches.length})');
       }
       variants.add(variant);
+    }
+    // A variant made of overrides extends another variant: it belongs to
+    // the feature of that one.
+    final byClass = {for (final v in variants) v.className: v};
+    for (final variant in variants) {
+      final parent = variant.supertypes.map((t) => byClass[t]).nonNulls.firstOrNull;
+      if (parent != null) variant.parentClass = parent.className;
+    }
+    for (var changed = true; changed;) {
+      changed = false;
+      for (final variant in variants) {
+        if (variant.featureId != null || variant.parentClass == null) continue;
+        final parentFeature = byClass[variant.parentClass]!.featureId;
+        if (parentFeature != null) {
+          variant.featureId = parentFeature;
+          changed = true;
+        }
+      }
+    }
+    for (final variant in variants) {
+      if (variant.featureId == null) {
+        warnings.add('${variant.path}: ${variant.className} must implement '
+            'exactly one @Feature type (found 0)');
+      }
     }
     for (final list in [features, variants]) {
       list.sort((a, b) => _key(a).compareTo(_key(b)));

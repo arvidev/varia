@@ -2,7 +2,7 @@
 // Do not edit.
 
 /// The version of varia_cli.
-const packageVersion = '0.0.4';
+const packageVersion = '0.0.5';
 
 /// The pages `varia_docs` searches, by path.
 const docsPages = <String, String>{
@@ -326,8 +326,14 @@ If someone edits v1, which already shipped, it fails and says what to do:
     lib/features/welcome/v1/welcome_v1.dart
 
 Shipped variants are immutable: users are running them.
-Create a new variant and make the change there:
+Move the edit into a new variant automatically:
+    varia fix
+or create one and make the change there:
     varia variant welcome --from v1
+A fix of the shipped code itself (hotfix)? Write
+    // varia: hotfix <why>
+above each edited member, or re-run with
+    --hotfix welcome@v1
 ```
 
 Run it on every pull request (GitHub Actions):
@@ -336,11 +342,14 @@ Run it on every pull request (GitHub Actions):
 - uses: actions/checkout@v4
   with:
     fetch-depth: 0
-- run: dart run varia_cli:varia check --base origin/${{ github.base_ref }}
+- run: dart run varia_cli:varia check --pr
 ```
 
-Urgent bug in shipped code? `--allow welcome@v1` accepts the edit; explain why
-in the pull request.
+`--pr` fetches `base_branch` of `varia.yaml` (`main`) and compares with where
+the pull request left it. Urgent bug in shipped code? A `// varia: hotfix
+<why>` comment above the edited member makes it a hotfix that `check`
+accepts, and shows which versions it reaches. Every case is in the
+[edit rules](docs/rules.md).
 
 Shared code the versions depend on (models, API client, design system) can be
 protected too, in `varia.yaml`: `protected_paths: [lib/core/**]`. Editing or
@@ -662,7 +671,7 @@ Add to the app's **root** `analysis_options.yaml`:
 
 ```yaml
 plugins:
-  varia_lints: ^0.0.4
+  varia_lints: ^0.0.5
 ```
 
 Restart the analyzer (VS Code: **Dart: Restart Analysis Server**). Warnings
@@ -680,7 +689,7 @@ To turn on the opt-in one:
 ```yaml
 plugins:
   varia_lints:
-    version: ^0.0.4
+    version: ^0.0.5
     diagnostics:
       varia_prefer_extends: true
 ```
@@ -721,7 +730,145 @@ It renames the folder, files, class (`CheckoutV3` → `CheckoutV4`), annotation
 id, flag (`checkout_v3` → `checkout_v4`), imports pointing at it and the
 environment files, in one go. The two versions are siblings: v4 is not "on top
 of" v3. Only `dev` versions can be renamed, since shipped ones have users
-depending on their id and flag.
+depending on their id and flag. `varia check` notices it (it compares new
+versions with `main` as it is now), and `varia fix --pr` does the rename for
+you.
+
+### Auto variant: edit, and let Varia make the version
+
+Editing the shipped file is what everyone does first. **Auto variant** turns
+that edit into a new version instead of a failure:
+
+```bash
+dart run varia_cli:varia fix
+```
+
+```
+created lib/features/welcome/v2/welcome_v2.dart
+welcome@v2 overrides build (from v1) on top of v1
+restored lib/features/welcome/v1/welcome_v1.dart
+moved the edits of welcome@v1 into welcome@v2 (new)
+turned on "welcome_v2" in varia/environments/dev.yaml
+```
+
+- **v1 goes back to how it shipped** and the edit lives in v2, behind its flag,
+  which is turned on in dev so you see your change right away.
+- **When only methods changed**, v2 extends v1 and overrides just those: the new
+  version is the change and nothing else. Otherwise (a field, the constructor,
+  something private to the file changed) v2 is a copy of v1 with the edit, and
+  other edited files of v1 are copied into v2 (as `fork` does).
+- **On top of the newest.** Edit any version, even v1: the change goes into a
+  new version on top of the newest shipped one, so nothing v2 and v3 changed
+  is lost.
+- **Hotfix or new version?** Editing an older version that newer ones also
+  run (v3 inherits that method from v1) is either a fix for all of them or a
+  new version. Only you know, so `varia fix` asks: on the terminal, in a
+  quick pick in VS Code, or through a comment you write above the member,
+  `// varia: hotfix <why>` or `// varia: new`.
+- **One version per pull request.** The comparison starts where the branch left
+  `main` (`base_branch` in `varia.yaml`). The first edit makes v2; later edits
+  in the same branch go to that same v2, not v3, v4… When v2 already changed
+  the same method, it stops and says to edit v2.
+- Later, `varia flatten welcome v2` turns a version made of overrides into a
+  full copy, so v1 can be deleted. `check` accepts it even when v2 already
+  shipped, because the code is the same.
+
+What happens in each case (a method that calls `super`, the contract, two
+versions edited in one pull request, a deprecated version…) is in the
+[edit rules](docs/rules.md). The VS Code extension has it in the panel (wand
+icon), and AI agents get it as `varia_fix` from `varia mcp`.
+
+### Command order while you work
+
+`varia fix` runs at three moments, each a command you can automate:
+
+| When | Command | What it does |
+|---|---|---|
+| Starting a change | `varia status`, then `varia variant <feature>` | See what is shipped; make the next version by hand, if you prefer. |
+| Turning code into Varia | `varia feature <file> <Class>` or `varia adopt …` | A plain class becomes a feature (v1) or a variant. |
+| While you work | `varia fix` | Moves edits of shipped code into a new version. Run it any time (or bind it to a task in your editor); `--dry-run` first if you like. |
+| On every commit | `varia fix --commit` | The pre-commit hook of `varia init --hooks`: only staged files, stages what it moved and stops the commit so you review it. |
+| Before the pull request | `varia fix --pr` | Fetches `main`, renumbers a version another branch took first, moves what is left. |
+| In CI | `varia check --pr` | The gate: fails, never writes. |
+| After merging | `dart run build_runner build`, `varia status` | The registry and what ships. |
+| When a version is done | `varia flatten`, `varia cleanup` | Make it stand alone; find what can be deleted. |
+
+A typical day: `varia init --hooks` once, then edit freely; the hook moves
+what needs moving on each commit, `varia fix --pr` runs before opening the
+pull request, and CI runs `varia check --pr`.
+
+### Owner, ticket and expiry
+
+Optional, on the feature and on each version:
+
+```dart
+@Feature('checkout', owner: 'payments')
+abstract class Checkout { ... }
+
+@Variant('v3', flag: 'checkout_v3', ticket: 'PAY-123', created: '2026-12-11')
+class CheckoutV3 extends Checkout { ... }
+```
+
+```yaml
+# varia.yaml
+default_lifetime: 90d          # a version should be the default or gone 90 days after created
+expired: warn                  # or fail: varia check fails in CI
+ticket_url: https://company.atlassian.net/browse/{ticket}
+```
+
+- `varia variant` and the auto variant fill `created` in, and take `ticket`
+  from the branch name (`feature/PAY-123-new-checkout`).
+- Without `created`, the date of the first commit of the file is used.
+  `expires: '2027-03-01'` on a version overrides `default_lifetime`.
+- `status`, `report`, the VS Code extension, the debug panel and `varia mcp`
+  show the owner, the ticket (as a link) and the expiry. `check` warns about
+  expired versions (still in dev or rollout, or live but not the default), or
+  fails with `expired: fail`.
+
+### What release builds include
+
+Release builds leave out versions still in `dev` and `deprecated` versions that
+are not the default: unfinished and retired code is not in the binary, so no
+flag can turn it on by mistake. Debug and profile builds keep everything.
+
+- To test a dev version in a release build (TestFlight, an internal track),
+  build with `--dart-define=VARIA_INCLUDE_DEV=true`
+  (`VARIA_INCLUDE_RETIRED=true` keeps deprecated ones).
+- `check` fails when a protected environment pins a version release builds
+  leave out, and `status` tells when a feature's default is still dev (it is
+  off in release builds until it ships).
+- To keep every version: `release_filter: false` in the app's `build.yaml`:
+
+  ```yaml
+  targets:
+    $default:
+      builders:
+        varia_generator:registry:
+          options:
+            release_filter: false
+  ```
+
+### Turn an existing class into a feature
+
+Code written before Varia becomes a feature in one step:
+
+```bash
+dart run varia_cli:varia feature lib/services/payment_service.dart PaymentService --live
+```
+
+- The file keeps the class name as the **contract** (an abstract class with its
+  public members), so every type annotation in the app still works.
+- The code moves, unchanged, to `payment_service/v1/payment_service_v1.dart` as
+  `PaymentServiceV1` (`--live` when it already runs in production). Private
+  helpers only it uses go with it; statics stay on the contract.
+- Places that built `PaymentService(...)` now build `PaymentServiceV1(...)`, so
+  the app does the same thing; `varia_lints` then marks each one, and its quick
+  fix asks Varia for the feature.
+
+A class that already implements the contract becomes a version with `varia
+adopt lib/fake_payment.dart FakePayment --feature payment_service`. In VS Code:
+right-click the class, **Varia: Turn Class into Feature…** or **Turn Class into
+Variant…**.
 
 ### AI agents (MCP)
 
@@ -729,16 +876,20 @@ depending on their id and flag.
 Copilot, Codex...) the tools of Varia. The agent sees which versions are
 shipped, creates the next one instead of editing them (`varia_variant`,
 `varia_fork`), runs the same check as CI (`varia_check`), searches this guide,
-and switches versions and flags in the running app. Install the command and
-register it in the agent:
-
-```bash
-dart pub global activate varia_cli
-```
+and switches versions and flags in the running app. Register it in the MCP
+configuration at the root of the app (`.mcp.json`, `.cursor/mcp.json`); it
+runs the `varia_cli` of the project, installed in step 1:
 
 ```json
-{"mcpServers": {"varia": {"command": "varia", "args": ["mcp", "--project", "/path/to/app"]}}}
+{"mcpServers": {"varia": {"command": "dart", "args": ["run", "varia_cli:varia", "mcp"]}}}
 ```
+
+For a global configuration, or an app in a subfolder of the repository, use
+the installed command instead (`dart pub global activate varia_cli`):
+`{"command": "varia", "args": ["mcp", "--project", "/path/to/app"]}`. The
+configuration for each agent (Claude Code, Claude Desktop, VS Code, Cursor,
+Gemini CLI, Antigravity, Codex, JetBrains, Zed, Windsurf) is in the
+[MCP server reference](docs/mcp.md#register-it).
 
 `varia init --skills` also writes a skill that teaches agents to change code
 by addition. Every tool: [MCP server reference](docs/mcp.md).
@@ -755,6 +906,8 @@ dependency. Run `flutter run` inside `example/`.
 
 - **[CLI commands](docs/cli.md)**: every command, its options
   and the `check` rules.
+- **[Edit rules](docs/rules.md)**: what happens to each change of shipped
+  code, and what you can choose.
 - **[Annotations and API](docs/reference.md)**: every parameter of
   `@Feature`, `@Variant`, `Varia`, the environment file, the widgets and flag
   adapters.
@@ -768,7 +921,7 @@ dependency. Run `flutter run` inside `example/`.
 | `varia` | Pure Dart core: annotations and the decision of which version runs. Included by `varia_flutter`. |
 | `varia_flutter` | `VariaScope`, `context.feature<T>()`, `FeatureBuilder`, debug panel. |
 | `varia_generator` | Generates `lib/varia.g.dart` from the annotations. |
-| `varia_cli` | The `varia` command: `init`, `status`, `variant`, `fork`, `rename`, `check`, `cleanup`, `report`, `mcp`. |
+| `varia_cli` | The `varia` command: `init`, `status`, `variant`, `feature`, `adopt`, `fork`, `flatten`, `rename`, `fix`, `check`, `cleanup`, `report`, `mcp`. |
 | `varia_lints` | Analyzer plugin: editor warnings. |
 | `vscode/` | VS Code extension (`arvidev.varia`): features, creating versions and the running app. |
 
@@ -779,7 +932,7 @@ package. The pub.dev page of each package and the docs `varia mcp` serves are
 generated from this README, `docs/` and `skills/` by `dart run
 tool/sync_readmes.dart`; the site (`website/`) by `dart run
 tool/build_site.dart`. Always edit the source. A new
-version ships with `tool/release.sh 0.0.4`, after setting the version in the
+version ships with `tool/release.sh 0.0.5`, after setting the version in the
 packages' `pubspec.yaml` and `CHANGELOG.md`.
 
 ### Why this exists
@@ -834,6 +987,7 @@ abstract class CheckoutEntry {
 |---|---|---|---|
 | `id` (1st, positional) | `String` | yes | Stable feature name used by environments (`checkout: v1`), the panel and the CLI. Don't change it once shipped. |
 | `description` | `String?` | no | Shown in the debug panel, `varia status` and the VS Code extension. |
+| `owner` | `String?` | no | Team or person that owns it, as `'payments'`. Variants without an `owner` belong to it. |
 
 Use **`abstract class`** and make versions **`extend`** it, so the contract can
 gain methods with a default body without editing shipped versions.
@@ -870,6 +1024,15 @@ class CheckoutV2 extends CheckoutEntry { ... }
 | `status` | `VariantStatus` | `dev` | Lifecycle stage. Anything but `dev` is **protected** by `varia check`. |
 | `requires` | `Map<String, List<String>>` | `{}` | Other features this variant needs: `{'checkout': ['v2', 'v3']}`. `['*']` accepts any enabled variant. If unmet, the variant is skipped. |
 | `description` | `String?` | - | Free text. |
+| `owner` | `String?` | the feature's | Who owns this version. |
+| `ticket` | `String?` | - | The ticket of the change, as `'PAY-123'`; a link with `ticket_url` of `varia.yaml`. `varia variant` takes it from the branch name. |
+| `created` | `String?` | first commit of the file | When it was created, `yyyy-mm-dd`. `varia variant` and the auto variant fill it in. |
+| `expires` | `String?` | `created` + `default_lifetime` | When it should be the default or gone, `yyyy-mm-dd`. `varia check` warns after it (or fails, with `expired: fail`). |
+
+Dates that are not `yyyy-mm-dd` fail the build.
+
+**Release builds** leave out variants in `dev` and `deprecated` ones that are
+not the default (see [what release builds include](../README.md#what-release-builds-include)).
 
 **Constructor:** an unnamed constructor is required. Its required parameters
 are filled by the `locator` (get_it, modular…), see [`Varia`](#varia).
@@ -1079,11 +1242,20 @@ dart run varia_cli:varia help <command>
 | [`variant`](#variant) | Creates a new variant of a feature | Before changing something that shipped |
 | [`fork`](#fork) | Copies one file from an old variant into a new one | When the new variant must change a file it still imports from the old one |
 | [`rename`](#rename) | Renames a variant still in `dev` | When two branches created the same variant |
-| [`check`](#check) | Fails when a shipped variant was edited | In CI on every PR, and locally before committing |
+| [`fix`](#fix) | Auto variant: moves edits of shipped variants into a new variant | While you work, on each commit (`--commit`), before a PR (`--pr`) |
+| [`check`](#check) | Fails when a shipped variant was edited | In CI on every PR (`--pr`) |
+| [`flatten`](#flatten) | Turns a variant made of overrides into a full copy | Before deleting the variant it extends |
+| [`feature`](#feature) | Turns a class into a feature, its code becoming v1 | When adopting Varia in existing code |
+| [`adopt`](#adopt) | Turns a class into a variant of a feature | When an implementation already exists |
 | [`cleanup`](#cleanup) | Shows what can be deleted | Now and then, so variants don't pile up |
 | [`report`](#report) | Writes an HTML report of what runs where | In CI or before a release |
+| [`mcp`](mcp.md) | An MCP server for AI agents | Registered in the agent |
 
-Exit codes: `0` ok · `1` problem found (`check`, `status`) · `64` usage error.
+Exit codes: `0` ok · `1` problem found (`check`, `status`, `fix`) · `64` usage error.
+
+The order to run them while working is in the guide:
+[Command order while you work](../README.md#command-order-while-you-work).
+What each kind of edit of shipped code does: [edit rules](rules.md).
 
 **Shipped** = a variant whose `status` is not `dev` (`rollout`, `live`,
 `deprecated`), **or** that is pinned in a protected environment
@@ -1093,7 +1265,9 @@ never edited; they get a new variant.
 ## init
 
 Creates `varia.yaml` and `varia/environments/{dev,stg,prd}.yaml`. Existing
-files are left alone.
+files are left alone. `--hooks` also installs a git pre-commit hook that runs
+[`varia fix --commit`](#fix); `--skills` writes the skill for AI
+agents to `.claude/skills/varia/`.
 
 ```yaml
 # varia.yaml
@@ -1101,6 +1275,12 @@ source_dirs: [lib]                      # where to look for @Feature/@Variant
 environments_dir: varia/environments
 protected_environments: [prd]           # variants pinned here are protected
 protected_paths: [lib/core/**]          # shared code check treats as shipped
+base_branch: main                       # pull requests merge here; check compares with where the branch left it
+dev_environment: dev                    # where the auto variant turns the new variant on
+default_lifetime: 90d                   # a variant should be the default or gone this long after created (d, w, m)
+expired: warn                           # warn | fail: what an expired variant does to check
+ticket_url: https://company.atlassian.net/browse/{ticket}
+ticket_pattern: '[A-Z][A-Z0-9]+-\d+'    # how to find the ticket in the branch name
 ```
 
 ## status
@@ -1119,8 +1299,17 @@ checkout  Checkout flow
 ```
 
 `★` = default variant. `auto` = flags decide, `off` = turned off, otherwise
-the pinned variant. Warnings (unknown pins, variants implementing no feature)
-are listed at the end and make the command exit with `1`.
+the pinned variant. Each variant also shows its owner, ticket, `until
+<date>` (or `expired <date>`) and `not in release` when release builds leave
+it out. Warnings (unknown pins, a protected environment pinning a variant
+release builds leave out, variants implementing no feature) are listed at the
+end and make the command exit with `1`; notes (expired variants, a default
+still in dev) do not.
+
+`status --json` gives each variant `owner`, `ticket`, `ticketUrl`, `created`
+(and `"createdFrom": "git"` when it came from the history), `expires`,
+`expired`, `inRelease` and `extends` (the variant it extends, for one made of
+overrides).
 
 Ids, flags and versions written with **constants** (`@Variant(kV2, flag:
 Flags.v2)`) are read from `lib/varia.manifest.json`, generated by
@@ -1198,33 +1387,89 @@ import pointing at the old files, and pins/flags in the environment files.
 Then run `build_runner`. Shipped variants, existing ids and ids written with
 an expression (`@Variant(kV3)`, rename the constant by hand) are refused (`64`).
 
-## check
+## fix
 
-Fails when a shipped variant was edited instead of getting a new variant.
+The **auto variant**: moves the edits of shipped variants into a variant in
+dev, on top of the newest shipped variant, instead of failing `check`. Every
+case is in the [edit rules](rules.md).
 
 ```bash
-dart run varia_cli:varia check                        # against HEAD (includes uncommitted changes)
-dart run varia_cli:varia check --base origin/main     # in CI
-dart run varia_cli:varia check --allow checkout@v1    # accept a hotfix
+dart run varia_cli:varia fix                              # while you work
+dart run varia_cli:varia fix --commit                     # pre-commit hook (varia init --hooks)
+dart run varia_cli:varia fix --pr                         # before opening or updating a pull request
+dart run varia_cli:varia fix --new checkout@v1.total      # this edit of an older version is a new version
+dart run varia_cli:varia fix --hotfix checkout@v1.total   # this edit is a fix of what users run
 ```
 
 | Option | Default | |
 |---|---|---|
-| `--base <ref>` | `HEAD` | Git ref holding the "shipped" state |
-| `--allow <feature@id>` | - | Accept edits to that variant; repeatable; also `VARIA_ALLOW=a@v1,b@v2` |
-| `--allow path:<glob>` | - | Accept edits to protected paths, e.g. `path:lib/core/api.dart` or `path:lib/core/**` |
+| `--commit` | off | Commit moment: only staged files; stages the result and exits `1` when something moved, so the commit stops for review |
+| `--pr` | off | Pull request moment: fetches `base_branch`, compares with `origin/<base_branch>`, renumbers variants whose id another branch took first |
+| `--base <ref>` | where the branch left `base_branch` | Git ref holding the "shipped" state |
+| `--new <target>` | - | An edit is a new version: `feature@id` or `feature@id.member`; repeatable |
+| `--hotfix <target>` | - | An edit is a fix kept in place: `feature@id`, `feature@id.member`; repeatable |
+| `--dry-run` | off | Print what would change |
+| `--json` | off | The result as JSON (`actions`, `notes`, `conflicts`, `questions`, `written`); never asks |
+| `--no-build` | builds | Skip `dart run build_runner build` |
 
-| Change to a shipped variant | Result |
+- **One variant per pull request.** The first edit makes the next variant
+  (`v3`, flag `checkout_v3`, `created` today, the `ticket` of the branch
+  name); later edits in the branch go to that same variant.
+- **Methods move as overrides.** When only methods, getters or setters changed
+  (not private, not static, not using private names of the file), the new
+  variant extends the newest shipped one and overrides just those, with a
+  constructor that passes the dependencies on. Any other change of the newest
+  makes the new variant a copy of its file, with the other edited files
+  copied as `fork` does.
+- **Hotfix or new version.** An edit of an older version that newer ones also
+  run is a fix for all of them or a new version: `fix` asks on a terminal;
+  otherwise it lists the edit and exits `1` until you answer with `--new`,
+  `--hotfix`, or a `// varia: new` / `// varia: hotfix <why>` comment above
+  the member.
+- The edited shipped files go back to the base (hotfixes stay), the flag is
+  turned on in `dev_environment`, and `build_runner` runs.
+- What it cannot move is listed and left as edited, with what to do.
+
+## check
+
+Fails when a shipped variant was edited instead of getting a new variant.
+Writes nothing.
+
+```bash
+dart run varia_cli:varia check                            # against where this branch left main (uncommitted changes included)
+dart run varia_cli:varia check --pr                       # in CI: fetch main first
+dart run varia_cli:varia check --hotfix checkout@v1       # accept a hotfix of the whole variant
+```
+
+| Option | Default | |
+|---|---|---|
+| `--base <ref>` | where the branch left `base_branch` (`origin/main` or `main`), else `HEAD` | Git ref holding the "shipped" state |
+| `--pr` | off | Fetch `base_branch` first |
+| `--hotfix <target>` | - | Accept an edit as a fix: `feature@id`, `feature@id.member`, `feature@contract`, or `path:<glob>` for protected paths; repeatable; also `VARIA_HOTFIX=a@v1,b@v2`. `--allow` and `VARIA_ALLOW` still work |
+
+| Change | Result |
 |---|---|
-| Edit its class or file | ✗ |
+| Edit the class or file of a shipped variant | ✗ (a `// varia: hotfix` comment added above every edited member makes it ✓) |
 | Edit another file in its folder | ✗ |
-| Change only the annotation (e.g. `live` → `deprecated`) | ✓ |
+| Only formatting or comments | ✓ |
+| Lifecycle in the annotation (`owner`, `expires`, `live` → `deprecated`) | ✓ |
+| Its `id` or `flag`, or `status` back to `dev` | ✗ |
+| Move or rename its file, the code the same | ✓ |
 | Add a new file to its folder | ✓ |
 | Delete a `live`/`rollout` variant | ✗ deprecate first |
 | Delete a `deprecated` variant still pinned somewhere | ✗ |
 | Delete a variant another one still imports | ✗ `fork` first |
 | Delete a `deprecated`, unpinned, unimported variant | ✓ |
+| Turn a variant made of overrides into a copy ([`flatten`](#flatten)) | ✓ the same code |
+| The contract: a new member with a body | ✓ |
+| The contract: a new abstract member, a changed or removed one | ✗ |
+| A new variant with an id `main` already has | ✗ `varia fix --pr` renumbers it |
 | Anything in `dev` variants or outside variant folders | not checked (unless in `protected_paths`) |
+
+It also reports, for the current code: expired variants (a note, or a failure
+with `expired: fail`), a protected environment pinning a variant release
+builds leave out (a failure), and chains of 3 or more variants (a note
+suggesting `flatten`).
 
 ### Shared code: `protected_paths`
 
@@ -1239,7 +1484,7 @@ protected_paths: [lib/core/**, lib/models/**]
 |---|---|
 | Edit or delete a file | ✗ `protected path edited` / `removed` |
 | Add a new file | ✓ |
-| `--allow path:lib/core/api.dart` (or a glob) | ✓ reported as allowed |
+| `--hotfix path:lib/core/api.dart` (or a glob) | ✓ reported as a hotfix |
 
 ```
 ✗ lib/core/api.dart: protected path edited (protected_paths: lib/core/**)
@@ -1260,8 +1505,49 @@ Needs git; in CI fetch the history:
 - uses: actions/checkout@v4
   with:
     fetch-depth: 0
-- run: dart run varia_cli:varia check --base origin/${{ github.base_ref }}
+- run: dart run varia_cli:varia check --pr
 ```
+
+## flatten
+
+```bash
+dart run varia_cli:varia flatten checkout v3 [--dry-run]
+```
+
+A variant that extends another variant (made by the auto variant) becomes a
+copy of it with its overrides applied: the same code, no longer depending on
+the older variant, which can then be deprecated and deleted. `check` accepts
+it even when the variant already shipped. `cleanup` tells when it is needed.
+
+## feature
+
+```bash
+dart run varia_cli:varia feature lib/services/payment_service.dart PaymentService [--id payment] [--live] [--dry-run]
+```
+
+The class becomes a feature in place:
+
+- its file keeps the class name as the **contract**: `@Feature`, abstract, its
+  public members as signatures (fields as `abstract` fields), its statics and
+  supertypes (a widget stays a widget);
+- the code moves unchanged to `<file>/v1/<file>_v1.dart` (or `v1/` when the
+  file is already in its own folder) as `<Class>V1`, `isDefault`, `live` with
+  `--live`, `dev` otherwise; private declarations only it uses go with it;
+- code that built the class builds `<Class>V1` now, so the app does the same
+  thing, and `varia_lints` marks each place to ask Varia instead.
+
+Refused when the class is abstract, generic, already part of a feature, or
+uses a private name that other code of the file uses too.
+
+## adopt
+
+```bash
+dart run varia_cli:varia adopt lib/services/fake_payment.dart FakePayment --feature payment [--id v3] [--live]
+```
+
+The class becomes a variant where it is: `implements Contract` turns into
+`extends Contract` (or `extends` is added), `@Variant` gets the next id and a
+flag, and `@override` is added to what the contract declares.
 
 ## cleanup
 
@@ -1275,7 +1561,8 @@ deprecate shipping@v1  prd pins a newer variant; set status: VariantStatus.depre
 ```
 
 - `delete`: deprecated, unpinned, not default, not imported.
-- `blocked`: deprecated but still pinned, default or imported (reason shown).
+- `blocked`: deprecated but still pinned, default, extended by a newer variant
+  (run `flatten` on it) or imported (reason shown).
 - `deprecate`: shipped, but every protected environment pins a newer variant.
 
 ## report
@@ -1299,7 +1586,8 @@ dart run varia_cli:varia fork lib/features/checkout/v1/widgets/summary.dart
 # edit v2
 dart run build_runner build
 dart run varia_cli:varia check
-# PR → CI runs check --base origin/main
+# or: edit v1 in place and run varia fix, which makes v2 for you
+# PR → varia fix --pr, then CI runs varia check --pr
 # roll out with the checkout_v2 flag; v2 → rollout → live; prd pins v2; v1 → deprecated
 dart run varia_cli:varia cleanup
 ```
@@ -1316,7 +1604,7 @@ It reads every `@Feature` and `@Variant` in your package and writes
 ```yaml
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.4
+  varia_generator: ^0.0.5
 ```
 
 ```bash
@@ -1344,15 +1632,35 @@ digest of the sources. `varia_cli` and the VS Code extension read it; when
 the sources change and the digest no longer matches, they warn until
 `build_runner` runs again. **Commit it together with `lib/varia.g.dart`.**
 
+**Release builds.** In `lib/varia.g.dart`, variants still in `dev` and
+`deprecated` variants that are not the default are wrapped in a constant
+`if`: release builds compile them out, debug and profile builds keep them.
+`--dart-define=VARIA_INCLUDE_DEV=true` (and `VARIA_INCLUDE_RETIRED=true`)
+keeps them in a release build, for QA. To keep every variant:
+
+```yaml
+# build.yaml of the app
+targets:
+  $default:
+    builders:
+      varia_generator:registry:
+        options:
+          release_filter: false
+```
+
+The manifest also carries `owner`, `ticket`, `created` and `expires` of every
+variant, and variants that extend another variant (made by the auto variant)
+belong to the feature of that one.
+
 ## Example
 
 ```yaml
 # pubspec.yaml
 dependencies:
-  varia_flutter: ^0.0.4
+  varia_flutter: ^0.0.5
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.4
+  varia_generator: ^0.0.5
 ```
 
 ```dart
@@ -1404,7 +1712,7 @@ variants.
 # analysis_options.yaml at the root of your app
 plugins:
   varia_lints:
-    version: ^0.0.4
+    version: ^0.0.5
     diagnostics:
       varia_prefer_extends: true   # optional
 ```
@@ -1431,7 +1739,7 @@ server after changing the `plugins` section.
 ```yaml
 # analysis_options.yaml (root of the app)
 plugins:
-  varia_lints: ^0.0.4
+  varia_lints: ^0.0.5
 ```
 
 ```dart
@@ -1455,8 +1763,8 @@ and read flags only through `FlagAdapter`.
 
 `varia mcp` is an [MCP](https://modelcontextprotocol.io) server over stdio.
 It gives an AI agent (Claude Code, Cursor, Copilot, Codex...) the tools of
-Varia: the features of the project, new variants by addition, the check of
-CI, the docs, and the running app to switch variants and flags live. It
+Varia: the features of the project, new variants by addition, the auto
+variant, the check of CI, the docs, and the running app to switch variants and flags live. It
 comes with `varia_cli`; nothing else to install.
 
 ```bash
@@ -1465,36 +1773,178 @@ varia mcp [--project <dir>] [--vm-service <uri>]
 
 | Option | Meaning |
 |---|---|
-| `--project` | The project, where `varia.yaml` is. Default: the current folder. |
+| `--project` | The project, where `varia.yaml` is. Default: the current folder or the nearest parent with `varia.yaml`, else `$CLAUDE_PROJECT_DIR`. |
 | `--vm-service` | The VM service URI of a running app (the one `flutter run` prints), for the tools of the running app. Agents can also pass it to `varia_connect`. |
 
 ## Register it
 
-`varia` on the PATH comes from `dart pub global activate varia_cli`. In the
-MCP configuration of the agent (`.mcp.json` for Claude Code, `.cursor/mcp.json`
-for Cursor; in `.vscode/mcp.json` the key is `servers` instead of
-`mcpServers`):
+The server must start where the app is (the folder with `pubspec.yaml` and
+`varia.yaml`), so `dart run` finds the `varia_cli` of the project, the same
+version as its `pubspec.lock`:
+
+```bash
+dart run varia_cli:varia mcp
+```
+
+When an agent cannot start it in that folder (a global configuration, or the
+app in a subfolder of the repository), install the command once and point it
+at the app. Activate it again after upgrading `varia_cli` in the app, so both
+use the same version:
+
+```bash
+dart pub global activate varia_cli
+varia mcp --project /path/to/app
+```
+
+Without `--project`, `varia mcp` looks for `varia.yaml` in the current folder
+and its parents, then in `$CLAUDE_PROJECT_DIR` (set by Claude Code).
+
+The server tells the agent the rules of Varia when it connects (never edit a
+shipped variant, ask Varia for the contract, run the check, ask the user
+whether an edit is a hotfix or a new version). For agents that read skills,
+`varia init --skills` copies the skill `varia` into
+`.claude/skills/varia/SKILL.md`.
+
+### Claude Code
+
+At the root of the app (`--scope project` writes `.mcp.json`, shared with the
+team; without it, only for you):
+
+```bash
+claude mcp add --scope project varia -- dart run varia_cli:varia mcp
+```
+
+Or write `.mcp.json` yourself:
 
 ```json
 {
   "mcpServers": {
+    "varia": {"command": "dart", "args": ["run", "varia_cli:varia", "mcp"]}
+  }
+}
+```
+
+### Claude Desktop
+
+Settings > Developer > Edit Config opens `claude_desktop_config.json`
+(macOS: `~/Library/Application Support/Claude/`, Windows: `%APPDATA%\Claude\`).
+It has no working folder, so use the installed command with absolute paths
+(apps opened from the Dock may not see your shell's `PATH`; `which varia`
+gives the full path). Restart the app after saving.
+
+```json
+{
+  "mcpServers": {
+    "varia": {"command": "/Users/you/.pub-cache/bin/varia", "args": ["mcp", "--project", "/path/to/app"]}
+  }
+}
+```
+
+### VS Code (GitHub Copilot)
+
+`.vscode/mcp.json` in the workspace. The key is `servers`, and `cwd` points at
+the app (here the app is the workspace folder):
+
+```json
+{
+  "servers": {
     "varia": {
-      "command": "varia",
-      "args": ["mcp", "--project", "/path/to/app"]
+      "type": "stdio",
+      "command": "dart",
+      "args": ["run", "varia_cli:varia", "mcp"],
+      "cwd": "${workspaceFolder}"
     }
   }
 }
 ```
 
-Use the global activation rather than `dart run varia_cli:varia mcp`: `dart
-run` may print build messages to stdout, which the MCP client reads as
-protocol. Activate again after upgrading `varia_cli` in the app, so both use
-the same version.
+Or for every workspace, from a terminal:
 
-The server tells the agent the rules of Varia when it connects (never edit a
-shipped variant, ask Varia for the contract, run the check). For agents that
-read skills, `varia init --skills` copies the skill `varia` into
-`.claude/skills/varia/SKILL.md`.
+```bash
+code --add-mcp '{"name":"varia","type":"stdio","command":"varia","args":["mcp","--project","/path/to/app"]}'
+```
+
+### Cursor
+
+`.cursor/mcp.json` in the project (or `~/.cursor/mcp.json` for all). Cursor
+fills `${workspaceFolder}` in the arguments, which suits the installed
+command:
+
+```json
+{
+  "mcpServers": {
+    "varia": {"command": "varia", "args": ["mcp", "--project", "${workspaceFolder}"]}
+  }
+}
+```
+
+### Gemini CLI
+
+`.gemini/settings.json` in the project (or `~/.gemini/settings.json`), with
+`cwd`:
+
+```json
+{
+  "mcpServers": {
+    "varia": {
+      "command": "dart",
+      "args": ["run", "varia_cli:varia", "mcp"],
+      "cwd": "/path/to/app"
+    }
+  }
+}
+```
+
+`gemini mcp add varia varia mcp --project /path/to/app` adds the installed
+command instead.
+
+### Antigravity
+
+In the agent panel menu: MCP Servers > Manage MCP Servers > View raw config,
+which opens `mcp_config.json`. Same format, with an absolute `cwd`:
+
+```json
+{
+  "mcpServers": {
+    "varia": {
+      "command": "dart",
+      "args": ["run", "varia_cli:varia", "mcp"],
+      "cwd": "/path/to/app"
+    }
+  }
+}
+```
+
+### Codex CLI
+
+`~/.codex/config.toml` (or `.codex/config.toml` in a trusted project):
+
+```toml
+[mcp_servers.varia]
+command = "dart"
+args = ["run", "varia_cli:varia", "mcp"]
+cwd = "/path/to/app"
+```
+
+Or `codex mcp add varia -- varia mcp --project /path/to/app`.
+
+### JetBrains (AI Assistant)
+
+Settings > Tools > AI Assistant > Model Context Protocol (MCP) > Add, as
+STDIO. Paste the configuration of Claude Code above and set **Working
+directory** to the app.
+
+### Zed, Windsurf and others
+
+Any agent that runs stdio MCP servers works. Where the configuration has no
+working folder, use the installed command:
+
+```json
+{"command": "varia", "args": ["mcp", "--project", "/path/to/app"]}
+```
+
+In Zed it goes under `context_servers` in `settings.json`; in Windsurf, under
+`mcpServers` of its MCP configuration (Settings > Cascade > MCP).
 
 ## The project
 
@@ -1505,12 +1955,21 @@ read skills, `varia init --skills` copies the skill `varia` into
 | `varia_variant` | Creates the next variant (`varia variant`): `from`, `id`, `flag`, `full`. |
 | `varia_fork` | Copies one file of an older variant into a newer one (`varia fork`): `file`, `into`. |
 | `varia_rename` | Renames a variant id everywhere (`varia rename`): `feature`, `from`, `to`, `flag`. |
-| `varia_check` | What CI checks (`varia check`): `base`, `allow`. Answers `ok` and each violation with its `fix`. |
+| `varia_check` | What CI checks (`varia check`): `base`, `pr` (fetch first), `hotfix`. Answers `ok` and each violation with its `fix`. |
+| `varia_fix` | Auto variant (`varia fix`): moves edits of shipped variants into a variant in dev on top of the newest, one per branch. `moment` (`dev`, `commit`, `pr`), `new`, `hotfix`. Edits only the user can name (a hotfix or a new version) come back in `questions`, with the versions each one reaches: the agent asks the user and calls again. |
+| `varia_flatten` | Turns a variant made of overrides into a full copy (`varia flatten`): `feature`, `variant`. |
+| `varia_make_feature` | Turns a class into a feature, its code becoming v1 (`varia feature`): `file`, `class`, `id`, `live`. |
+| `varia_adopt` | Turns a class into a variant of a feature (`varia adopt`): `file`, `class`, `feature`, `id`, `live`. |
 | `varia_cleanup` | Variants to delete, still blocked, or to mark deprecated (`varia cleanup`). |
 | `varia_explain` | Explains a lint, a result of the check or a concept (`resolution`, `status`, `environments`, `flags`, `requires`...). |
 | `varia_docs` | Searches this documentation and the skill (`query`), or reads a page (`page`). |
 
-`varia_variant`, `varia_fork` and `varia_rename` change files, so they are a
+`varia_feature` and `varia_status` also give each variant its owner, ticket,
+`created`, `expires`, whether it `expired` and whether release builds include
+it.
+
+`varia_variant`, `varia_fork`, `varia_rename`, `varia_fix`, `varia_flatten`,
+`varia_make_feature` and `varia_adopt` change files, so they are a
 **dry run** unless the call has `"apply": true`: the agent sees what would
 change first.
 
@@ -1549,11 +2008,193 @@ registered:
 5. `varia_connect` with the URI of `flutter run`, `varia_set_variant`
    `{"feature": "checkout", "variant": "v3"}` to show the result, and
    `varia_clear_overrides` at the end.
+
+Asked to "fix the total of v1" when v2 inherits that method, `varia_fix`
+returns the target `checkout@v1.total` in `questions`, reaching `["v1",
+"v2"]`. The agent asks whether it is a fix for both (hotfix) or a new
+version, and calls again with `"hotfix": ["checkout@v1.total"]` or
+`"new": ["checkout@v1.total"]`.
+''',
+  'docs/rules.md': r'''
+# Edit rules: what happens to each change of shipped code
+
+> 🇧🇷 [Versão em português](rules.pt-BR.md)
+
+Varia changes code by addition: a version users run is never edited, the
+change goes into a new version behind a flag. This page lists every kind of
+edit of shipped code, what `varia check` says about it, what `varia fix` (the
+auto variant) does with it, and what you can choose. The numbers are stable,
+so a pull request can say "rule 19".
+
+## Terms
+
+| Term | Meaning |
+|---|---|
+| **Shipped** | A variant whose status is not `dev`, or that a protected environment pins (`protected_environments` of `varia.yaml`, `prd` by default). Users run it. |
+| **Newest** | The shipped variant of a feature with the highest id. |
+| **Chain** | Variants that extend other variants: `v1 ← v2 ← v3`. A method v3 does not override runs v2's, or v1's. |
+| **Branch variant** | A `dev` variant made in this branch, not at the base. |
+| **Base** | Where the branch left `base_branch` of `varia.yaml` (`main`). Edits are what changed since then. |
+| **Reach** | The shipped versions that run an edited member: the one edited, plus every version that inherits it or calls it with `super`. |
+
+## Your options
+
+Each case below says which of these fit.
+
+| Option | How |
+|---|---|
+| **A. Automatic** | `varia fix` moves the edit into a new variant, or into the branch variant. |
+| **B. Hotfix** | Keep the edit where it is, as a fix of what users run: a `// varia: hotfix <why>` comment above the edited member, or `--hotfix feature@v1.member` (`feature@v1` for the whole variant). `check` accepts it and shows what it reaches. |
+| **C. Manual** | `varia variant feature --from v1`, then make the change in the copy. |
+| **D. Undo** | `git restore` the file. |
+| **E. Preview** | `--dry-run` on `fix`, `variant`, `fork` and the others shows the plan without writing. |
+
+## Hotfix or new version
+
+An edit of the newest version is a new version: `varia fix` moves it, unless
+you mark it as a hotfix.
+
+An edit of an **older** version is different when newer versions run that
+code too. With `v1 ← v2`, where v2 does not override `total()`, editing
+`total()` in v1 changes v1 and v2. That is one of two things, and only you
+know which:
+
+- **a fix for all of them** (hotfix): the edit stays in v1 and reaches v1 and
+  v2;
+- **a new version of that method**: the edit moves into a new v3 on top of v2,
+  and users keep the old `total()` until v3 rolls out.
+
+`varia fix` does not guess. It asks, and you answer in whichever way suits the
+moment:
+
+| Where | How you answer |
+|---|---|
+| In the code | `// varia: hotfix PAY-12 wrong rounding` or `// varia: new` on the line above the member. It works everywhere: terminal, hook, CI, editor. |
+| Terminal | `varia fix` asks for each such edit: `[n] new version  [h] hotfix  [s] skip`. |
+| Command line | `varia fix --new checkout@v1.total` or `--hotfix checkout@v1.total`. |
+| VS Code | **Auto Variant** shows a quick pick for each edit; **Varia: Mark Edit of Shipped Code** writes the comment. |
+| AI agents | `varia_fix` returns the edit in `questions`; the agent asks you and calls again with `new` or `hotfix`. |
+
+A `// varia: new` comment is consumed: it does not move into the new variant.
+A `// varia: hotfix` comment stays, as the record of the fix in the code and
+in `git blame`. A comment counts only in the change that adds it: the next
+edit of the same member is a new question.
+
+### What `super` changes
+
+A method that calls `super` runs code of the version below it. Moving it
+changes what `super` means, so `varia fix` checks every `super.x` call of an
+edit before moving it:
+
+- **The newest overrides the member and calls `super.member()`** (v2 has
+  `int total() => super.total() + 1;` and you edit v1's `total()`): the edit
+  runs inside v2 too, but a new variant cannot change only the part v2
+  inherits. Options: make the change in v2 (`varia fix` then moves it, rule
+  18), or B.
+- **The edit calls `super` of something the new variant would resolve to other
+  code** (you edit v2's `total()`, which calls `super.total()`, so on top of v2
+  that call would reach v2's old `total()`): when v2 is the newest, the new
+  variant becomes a copy of v2's file (its `super` stays v1). Otherwise
+  `varia fix` stops: C.
+
+## The moments
+
+`varia fix` runs at three moments; `varia check` is the gate.
+
+| Moment | Command | Compares with | What it does |
+|---|---|---|---|
+| **While you work** | `varia fix` | the base | Moves edits, asks on the terminal, never stages. Run it as often as you like. |
+| **Commit** | `varia fix --commit` (the hook of `varia init --hooks`) | the base | Only staged files. Stages what it moved and stops the commit so you review it; commit again and it passes. A staged file with changes not staged is refused. |
+| **Pull request** | `varia fix --pr` | the latest `origin/<base_branch>` (fetched) | Renumbers variants whose id another branch merged first (rule 33), then moves edits. |
+| **CI** | `varia check` (`--pr` fetches first) | the base | Fails on any rule below that says "fails". Writes nothing. |
+
+The order of commands while working is in the guide:
+[Command order while you work](../README.md#command-order-while-you-work).
+
+## The cases
+
+### What counts as an edit
+
+| # | Change in a shipped variant | Result | Options |
+|---|---|---|---|
+| 1 | Formatting or comments only (`dart format`, a doc comment) | Not an edit. | |
+| 2 | `owner`, `ticket`, `created`, `expires` in `@Variant` | Allowed. | |
+| 3 | `status` forward: `dev` → `rollout` → `live` → `deprecated` | Allowed. Back to `dev` fails: release builds would drop it. | |
+| 4 | The `id` or the `flag` | Fails: pins and remote config depend on them. | Create another variant (A, C). |
+| 5 | The file moved or renamed, the class the same | Allowed. Imports elsewhere that follow the move are not edits. Moved and changed fails. | |
+| 6 | The variant deleted | Only when deprecated, not the default, not pinned and not imported (`varia cleanup` says when). Otherwise fails. | |
+| 7 | Generated files (`varia.g.dart`, the manifest) | Ignored. | |
+
+### Where the edit is
+
+| # | Edited | Result | Options |
+|---|---|---|---|
+| 8 | The branch variant | Free. | |
+| 9 | A `dev` variant already at the base (another pull request, not shipped) | Free. | |
+| 10 | The contract (`@Feature`) | A new member with a body: allowed. A new abstract member, a changed or removed member, or a new class declaration: fails, since every shipped variant implements it. | Give the member a body; B with `--hotfix feature@contract`. |
+| 11 | Another file in the variant's `vN/` folder | Protected like the class. `varia fix` copies the file into the new variant (as `varia fork`). | A, B, C, D |
+| 12 | Shared code outside variants (services, models) | Free, unless it matches `protected_paths`; then fails, and `varia fix` explains instead of moving it. | New code in a new file; B with `--hotfix path:<file>`; D |
+| 13 | A `deprecated` variant | Fails. It gets no new version. | B, D |
+
+### What kind of change (versions without a chain)
+
+| # | Change | Result |
+|---|---|---|
+| 14 | The body of a public method, getter or setter | The new variant extends the edited one and overrides just that member. |
+| 15 | A new method | Added to the new variant the same way. |
+| 16 | A method removed | Inheritance cannot remove: the new variant is a copy of the file without it. |
+| 17 | A field, the constructor, a private or static member, or code outside the class | The new variant is a copy of the whole file with the change. |
+
+### Which version was edited
+
+| # | Edited | Result | Options |
+|---|---|---|---|
+| 18 | The newest | A new variant from it (rules 14 to 17). | A, B, C, D |
+| 19 | An older version, and the newest inherits the member | `varia fix` asks: hotfix or new version. New: the new variant extends the **newest** and overrides the member. | A with `new`, B, D |
+| 20 | An older version, but the newest overrides the member on its own | The edit never reaches the newest: likely a fix of the older one. `varia fix` asks, and only hotfix fits. | B, C, D |
+| 21 | An older version without a chain (the newest is a full copy) | Same as 20. When the newest has the same code for that member, `new` makes the change on top of the newest. | B, A with `new` when the code is the same, C, D |
+| 22 | A version in the middle of the chain | Rules 19 and 20. | |
+| 23 | A change beyond methods (rule 17) in a version others extend | Stops: a copy would lose what the versions above it change. | Make the change in the newest; `varia flatten` first; B |
+| 24 | There is a `dev` v4 from another pull request, and you edit v3 | The new variant comes from the newest shipped (v3) and takes the next free id (v5). | |
+| 25 | The default is not the newest (v2 live default, v3 in rollout), and you edit v2 | Rules 19 and 20, on top of the newest shipped (v3). | |
+
+### Several commits in one branch
+
+| # | Situation | Result |
+|---|---|---|
+| 26 | The first commit that edits shipped code | Creates the branch variant and turns its flag on in the dev environment. |
+| 27 | Later commits that edit shipped code again | Go into the same branch variant, never a new one. |
+| 28 | The branch has two `dev` variants of the feature (v4, v5) | The edits go to the newest of them (v5). |
+| 29 | The branch variant already changed that member, and you edit it again in the shipped one | Stops: edit it in the branch variant. |
+
+### Several edits in one pull request
+
+| # | Situation | Result |
+|---|---|---|
+| 30 | Different members edited in different versions of one feature | All in one new variant, each member by rules 18 to 21. |
+| 31 | The same member edited in two versions | Stops: keep the edit in one of them. |
+| 32 | Several features | One new variant per feature. What can move moves; the rest is listed, and the command fails. |
+
+### Team and merge
+
+| # | Situation | Result |
+|---|---|---|
+| 33 | Two pull requests make v4 of the same feature | `check` compares new variants with the tip of `base_branch` and fails on the second; `varia fix --pr` renumbers it to the next free id (`varia rename`). |
+| 34 | A chain of 3 or more variants | `check` suggests `varia flatten`. |
+
+### How the new variant is made
+
+| # | Rule |
+|---|---|
+| 35 | It follows the layout of the variant it extends: its own `vN/` folder, or a file beside it. |
+| 36 | Its id is the next after every id at the base, in the branch, on `base_branch` now, and every id deleted from the feature's folder (git history). An id, and its flag, is never reused. |
+| 37 | `created` is today, the ticket comes from the branch name, the owner from the edited variant. Its flag is turned on in the dev environment. |
+| 38 | In the commit moment it stages the result and stops the commit for review. |
 ''',
   'skills/varia/SKILL.md': r'''
 ---
 name: varia
-description: Change Flutter or Dart code that uses Varia (feature variants, @Feature and @Variant, varia.yaml) by addition instead of replacement - create the next variant, fork files into it, keep shipped variants untouched, pass varia check, roll out with flags and clean up. Use when the project has varia.yaml or the varia_* MCP tools are available.
+description: Change Flutter or Dart code that uses Varia (feature variants, @Feature and @Variant, varia.yaml) by addition instead of replacement - create the next variant (or let the auto variant move an edit), fork files into it, turn classes into features, keep shipped variants untouched, pass varia check, roll out with flags and clean up. Use when the project has varia.yaml or the varia_* MCP tools are available.
 ---
 
 # Working with Varia
@@ -1594,8 +2235,23 @@ commands run as `dart run varia_cli:varia <command>`.
 6. Run `dart run build_runner build`: it writes `lib/varia.g.dart` and
    `lib/varia.manifest.json`. Commit both.
 7. Run `varia_check` (`varia check`). Every violation has a `fix`: undo the
-   edit to the shipped variant and move it to the new one. `--allow` /
-   `"allow"` is only for a hotfix the user explicitly asked for.
+   edit to the shipped variant and move it to the new one. `"hotfix"` (or a
+   `// varia: hotfix <why>` comment above the member) is only for a fix the
+   user explicitly asked for.
+
+**Auto variant.** If you (or the user) edited a shipped variant in place,
+`varia_fix` (`varia fix`) moves the edit into a variant in dev on top of the
+newest shipped one: a new one the first time in the branch, the same one
+afterwards. When only methods changed, the new variant overrides them.
+Prefer it to undoing the edit by hand; then run `dart run build_runner build`
+and `varia_check`. Before a pull request, call it with `"moment": "pr"`.
+
+**Hotfix or new version: ask, never guess.** An edit of an older version that
+newer ones also run (they inherit the member, or call `super`) is either a
+fix for all of them or a new version. When `varia_fix` returns `questions`,
+show the user each `why` and `reach`, then call again with `"new"` or
+`"hotfix"`. Every case: https://varia.arvidev.com/docs/rules/ A variant made of overrides is turned into a full copy with
+`varia_flatten` before the variant it extends can be deleted.
 
 ## When the contract changes
 
@@ -1608,6 +2264,30 @@ commands run as `dart run varia_cli:varia <command>`.
 Variants that `implements` the contract break when it gains a method: switch
 them to `extends` only if they are still `dev` (the `varia_prefer_extends`
 quick fix does it).
+
+## Code that is not a feature yet
+
+- `varia_make_feature` (`varia feature <file> <Class>`) turns a class into a
+  feature: the file keeps the class as the contract, the code becomes `v1`
+  (`"live": true` when it already runs in production). Then replace the places
+  it lists that build `<Class>V1` with `context.feature<Class>()` or
+  `varia.get<Class>()`.
+- `varia_adopt` (`varia adopt <file> <Class> --feature <id>`) turns an existing
+  implementation into the next variant of a feature.
+
+## Owner, ticket and expiry
+
+`@Feature(owner:)`, `@Variant(owner:, ticket:, created:, expires:)` are
+optional. `varia variant` and the auto variant fill `created` and the ticket of
+the branch; keep them. An expired variant (past `expires`, or `created` plus
+`default_lifetime` of `varia.yaml`) should become the default or be
+deprecated; `varia_status` and `varia_feature` show it.
+
+## Release builds
+
+Variants in `dev` and `deprecated` variants that are not the default are not in
+release builds. A variant that must ship is `rollout` or `live`; never pin a
+dev variant in a protected environment (`varia check` fails).
 
 ## Shared code
 
@@ -1652,7 +2332,7 @@ const skillFiles = <String, String>{
   'varia/SKILL.md': r'''
 ---
 name: varia
-description: Change Flutter or Dart code that uses Varia (feature variants, @Feature and @Variant, varia.yaml) by addition instead of replacement - create the next variant, fork files into it, keep shipped variants untouched, pass varia check, roll out with flags and clean up. Use when the project has varia.yaml or the varia_* MCP tools are available.
+description: Change Flutter or Dart code that uses Varia (feature variants, @Feature and @Variant, varia.yaml) by addition instead of replacement - create the next variant (or let the auto variant move an edit), fork files into it, turn classes into features, keep shipped variants untouched, pass varia check, roll out with flags and clean up. Use when the project has varia.yaml or the varia_* MCP tools are available.
 ---
 
 # Working with Varia
@@ -1693,8 +2373,23 @@ commands run as `dart run varia_cli:varia <command>`.
 6. Run `dart run build_runner build`: it writes `lib/varia.g.dart` and
    `lib/varia.manifest.json`. Commit both.
 7. Run `varia_check` (`varia check`). Every violation has a `fix`: undo the
-   edit to the shipped variant and move it to the new one. `--allow` /
-   `"allow"` is only for a hotfix the user explicitly asked for.
+   edit to the shipped variant and move it to the new one. `"hotfix"` (or a
+   `// varia: hotfix <why>` comment above the member) is only for a fix the
+   user explicitly asked for.
+
+**Auto variant.** If you (or the user) edited a shipped variant in place,
+`varia_fix` (`varia fix`) moves the edit into a variant in dev on top of the
+newest shipped one: a new one the first time in the branch, the same one
+afterwards. When only methods changed, the new variant overrides them.
+Prefer it to undoing the edit by hand; then run `dart run build_runner build`
+and `varia_check`. Before a pull request, call it with `"moment": "pr"`.
+
+**Hotfix or new version: ask, never guess.** An edit of an older version that
+newer ones also run (they inherit the member, or call `super`) is either a
+fix for all of them or a new version. When `varia_fix` returns `questions`,
+show the user each `why` and `reach`, then call again with `"new"` or
+`"hotfix"`. Every case: https://varia.arvidev.com/docs/rules/ A variant made of overrides is turned into a full copy with
+`varia_flatten` before the variant it extends can be deleted.
 
 ## When the contract changes
 
@@ -1707,6 +2402,30 @@ commands run as `dart run varia_cli:varia <command>`.
 Variants that `implements` the contract break when it gains a method: switch
 them to `extends` only if they are still `dev` (the `varia_prefer_extends`
 quick fix does it).
+
+## Code that is not a feature yet
+
+- `varia_make_feature` (`varia feature <file> <Class>`) turns a class into a
+  feature: the file keeps the class as the contract, the code becomes `v1`
+  (`"live": true` when it already runs in production). Then replace the places
+  it lists that build `<Class>V1` with `context.feature<Class>()` or
+  `varia.get<Class>()`.
+- `varia_adopt` (`varia adopt <file> <Class> --feature <id>`) turns an existing
+  implementation into the next variant of a feature.
+
+## Owner, ticket and expiry
+
+`@Feature(owner:)`, `@Variant(owner:, ticket:, created:, expires:)` are
+optional. `varia variant` and the auto variant fill `created` and the ticket of
+the branch; keep them. An expired variant (past `expires`, or `created` plus
+`default_lifetime` of `varia.yaml`) should become the default or be
+deprecated; `varia_status` and `varia_feature` show it.
+
+## Release builds
+
+Variants in `dev` and `deprecated` variants that are not the default are not in
+release builds. A variant that must ship is `rollout` or `live`; never pin a
+dev variant in a protected environment (`varia check` fails).
 
 ## Shared code
 

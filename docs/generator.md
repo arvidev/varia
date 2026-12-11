@@ -9,7 +9,7 @@ It reads every `@Feature` and `@Variant` in your package and writes
 ```yaml
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.4
+  varia_generator: ^0.0.5
 ```
 
 ```bash
@@ -37,15 +37,35 @@ digest of the sources. `varia_cli` and the VS Code extension read it; when
 the sources change and the digest no longer matches, they warn until
 `build_runner` runs again. **Commit it together with `lib/varia.g.dart`.**
 
+**Release builds.** In `lib/varia.g.dart`, variants still in `dev` and
+`deprecated` variants that are not the default are wrapped in a constant
+`if`: release builds compile them out, debug and profile builds keep them.
+`--dart-define=VARIA_INCLUDE_DEV=true` (and `VARIA_INCLUDE_RETIRED=true`)
+keeps them in a release build, for QA. To keep every variant:
+
+```yaml
+# build.yaml of the app
+targets:
+  $default:
+    builders:
+      varia_generator:registry:
+        options:
+          release_filter: false
+```
+
+The manifest also carries `owner`, `ticket`, `created` and `expires` of every
+variant, and variants that extend another variant (made by the auto variant)
+belong to the feature of that one.
+
 ## Example
 
 ```yaml
 # pubspec.yaml
 dependencies:
-  varia_flutter: ^0.0.4
+  varia_flutter: ^0.0.5
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.4
+  varia_generator: ^0.0.5
 ```
 
 ```dart

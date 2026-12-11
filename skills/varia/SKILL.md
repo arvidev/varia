@@ -1,6 +1,6 @@
 ---
 name: varia
-description: Change Flutter or Dart code that uses Varia (feature variants, @Feature and @Variant, varia.yaml) by addition instead of replacement - create the next variant, fork files into it, keep shipped variants untouched, pass varia check, roll out with flags and clean up. Use when the project has varia.yaml or the varia_* MCP tools are available.
+description: Change Flutter or Dart code that uses Varia (feature variants, @Feature and @Variant, varia.yaml) by addition instead of replacement - create the next variant (or let the auto variant move an edit), fork files into it, turn classes into features, keep shipped variants untouched, pass varia check, roll out with flags and clean up. Use when the project has varia.yaml or the varia_* MCP tools are available.
 ---
 
 # Working with Varia
@@ -41,8 +41,23 @@ commands run as `dart run varia_cli:varia <command>`.
 6. Run `dart run build_runner build`: it writes `lib/varia.g.dart` and
    `lib/varia.manifest.json`. Commit both.
 7. Run `varia_check` (`varia check`). Every violation has a `fix`: undo the
-   edit to the shipped variant and move it to the new one. `--allow` /
-   `"allow"` is only for a hotfix the user explicitly asked for.
+   edit to the shipped variant and move it to the new one. `"hotfix"` (or a
+   `// varia: hotfix <why>` comment above the member) is only for a fix the
+   user explicitly asked for.
+
+**Auto variant.** If you (or the user) edited a shipped variant in place,
+`varia_fix` (`varia fix`) moves the edit into a variant in dev on top of the
+newest shipped one: a new one the first time in the branch, the same one
+afterwards. When only methods changed, the new variant overrides them.
+Prefer it to undoing the edit by hand; then run `dart run build_runner build`
+and `varia_check`. Before a pull request, call it with `"moment": "pr"`.
+
+**Hotfix or new version: ask, never guess.** An edit of an older version that
+newer ones also run (they inherit the member, or call `super`) is either a
+fix for all of them or a new version. When `varia_fix` returns `questions`,
+show the user each `why` and `reach`, then call again with `"new"` or
+`"hotfix"`. Every case: https://varia.arvidev.com/docs/rules/ A variant made of overrides is turned into a full copy with
+`varia_flatten` before the variant it extends can be deleted.
 
 ## When the contract changes
 
@@ -55,6 +70,30 @@ commands run as `dart run varia_cli:varia <command>`.
 Variants that `implements` the contract break when it gains a method: switch
 them to `extends` only if they are still `dev` (the `varia_prefer_extends`
 quick fix does it).
+
+## Code that is not a feature yet
+
+- `varia_make_feature` (`varia feature <file> <Class>`) turns a class into a
+  feature: the file keeps the class as the contract, the code becomes `v1`
+  (`"live": true` when it already runs in production). Then replace the places
+  it lists that build `<Class>V1` with `context.feature<Class>()` or
+  `varia.get<Class>()`.
+- `varia_adopt` (`varia adopt <file> <Class> --feature <id>`) turns an existing
+  implementation into the next variant of a feature.
+
+## Owner, ticket and expiry
+
+`@Feature(owner:)`, `@Variant(owner:, ticket:, created:, expires:)` are
+optional. `varia variant` and the auto variant fill `created` and the ticket of
+the branch; keep them. An expired variant (past `expires`, or `created` plus
+`default_lifetime` of `varia.yaml`) should become the default or be
+deprecated; `varia_status` and `varia_feature` show it.
+
+## Release builds
+
+Variants in `dev` and `deprecated` variants that are not the default are not in
+release builds. A variant that must ship is `rollout` or `live`; never pin a
+dev variant in a protected environment (`varia check` fails).
 
 ## Shared code
 

@@ -14,13 +14,17 @@ import 'definitions.dart';
 /// }
 /// ```
 class Feature {
-  const Feature(this.id, {this.description});
+  const Feature(this.id, {this.description, this.owner});
 
   /// Stable identifier used by environments, overrides and tooling.
   final String id;
 
   /// Human readable description shown in the debug panel and CLI.
   final String? description;
+
+  /// The team or person that owns the feature, as `'payments'`. Variants
+  /// without an [Variant.owner] belong to it.
+  final String? owner;
 }
 
 /// Marks a class as one **variant** (v1, v2, v3...) of the [Feature] it
@@ -30,7 +34,8 @@ class Feature {
 /// (`varia variant <feature>`) and switch between them.
 ///
 /// ```dart
-/// @Variant('v2', flag: 'checkout_v2', minAppVersion: '4.2.0')
+/// @Variant('v2', flag: 'checkout_v2', minAppVersion: '4.2.0',
+///     owner: 'payments', ticket: 'PAY-123', created: '2026-12-11')
 /// class CheckoutV2 extends CheckoutEntry { ... }
 /// ```
 class Variant {
@@ -43,6 +48,10 @@ class Variant {
     this.status = VariantStatus.dev,
     this.requires = const {},
     this.description,
+    this.owner,
+    this.ticket,
+    this.created,
+    this.expires,
   });
 
   /// Variant identifier, unique inside its feature (e.g. `v1`, `v2`).
@@ -71,4 +80,21 @@ class Variant {
   final Map<String, List<String>> requires;
 
   final String? description;
+
+  /// Who owns this variant; the [Feature.owner] when `null`.
+  final String? owner;
+
+  /// The ticket of the change, as `'PAY-123'`. `varia.yaml` can turn it into
+  /// a link (`ticket_url`).
+  final String? ticket;
+
+  /// When the variant was created, as `'2026-12-11'`. `varia variant` fills
+  /// it in; without it the tools use the date of the first commit of the file.
+  final String? created;
+
+  /// When the variant should be the default or gone, as `'2027-03-01'`.
+  /// Without it, [created] plus `default_lifetime` of `varia.yaml`.
+  /// `varia check` warns (or fails) once a variant still in dev or rollout
+  /// passes it.
+  final String? expires;
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:varia/varia.dart';
 
+import '../lifecycle.dart';
 import '../project.dart';
 import 'base.dart';
 
@@ -24,7 +25,21 @@ class StatusCommand extends VariaCommand {
     final scan = project.scan();
     final manifestState = project.manifest(project.sources()).state;
     final environments = project.environments();
-    final issues = [...scan.warnings, ..._environmentIssues(scan, environments)];
+    final release = releaseIssues(project, scan);
+    final lives = await lifecycles(project, scan);
+    final issues = [
+      ...scan.warnings,
+      ..._environmentIssues(scan, environments),
+      ...release.issues,
+    ];
+    final notes = [
+      ...release.notes,
+      for (final MapEntry(key: v, value: life) in lives.entries)
+        if (life.expired)
+          '${v.featureId}@${v.id} expired on ${life.expires}'
+              '${life.owner == null ? '' : ' (owner ${life.owner})'}: make it '
+              'the default or deprecate it',
+    ];
 
     if (argResults!['json'] as bool) {
       out.writeln(const JsonEncoder.withIndent('  ').convert({
@@ -36,6 +51,7 @@ class StatusCommand extends VariaCommand {
             {
               'id': feature.id,
               'description': feature.description,
+              'owner': feature.owner,
               'type': feature.typeName,
               'path': feature.path,
               'environments': {
@@ -54,11 +70,14 @@ class StatusCommand extends VariaCommand {
                     'isDefault': v.isDefault,
                     'minAppVersion': v.minAppVersion,
                     'maxAppVersion': v.maxAppVersion,
+                    if (v.parentClass != null) 'extends': v.parentClass,
+                    ...lives[v]!.toJson(),
                   },
               ],
             },
         ],
         'issues': issues,
+        'notes': notes,
       }));
       return 0;
     }
@@ -73,7 +92,13 @@ class StatusCommand extends VariaCommand {
           '${feature.description == null ? '' : '  ${dim(feature.description!)}'}');
       final variants = scan.variantsOf(feature.id);
       for (final v in variants) {
+        final life = lives[v]!;
         final details = [
+          if (life.owner != null) life.owner!,
+          if (life.ticket != null) life.ticket!,
+          if (life.expires != null)
+            life.expired ? red('expired ${life.expires}') : 'until ${life.expires}',
+          if (!life.inRelease) dim('not in release'),
           if (v.flag != null) 'flag ${v.flag}',
           if (v.minAppVersion != null) 'app >=${v.minAppVersion}',
           if (v.maxAppVersion != null) 'app <${v.maxAppVersion}',
@@ -96,6 +121,9 @@ class StatusCommand extends VariaCommand {
 
     for (final issue in issues) {
       out.writeln(yellow('! $issue'));
+    }
+    for (final note in notes) {
+      out.writeln(dim('· $note'));
     }
     return issues.isEmpty ? 0 : 1;
   }

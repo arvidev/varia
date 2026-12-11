@@ -7,7 +7,7 @@
     "color": "#8d4b2f",
     "theme": "dark"
   },
-  "version": "0.0.3",
+  "version": "0.0.5",
   "publisher": "arvidev",
   "license": "MIT",
   "repository": {
@@ -106,6 +106,27 @@
         "icon": "$(shield)"
       },
       {
+        "command": "varia.fix",
+        "title": "Auto Variant: Move Edits of Shipped Variants",
+        "category": "Varia",
+        "icon": "$(wand)"
+      },
+      {
+        "command": "varia.markEdit",
+        "title": "Mark Edit of Shipped Code (Hotfix or New Version)",
+        "category": "Varia"
+      },
+      {
+        "command": "varia.makeFeature",
+        "title": "Turn Class into Feature…",
+        "category": "Varia"
+      },
+      {
+        "command": "varia.adopt",
+        "title": "Turn Class into Variant…",
+        "category": "Varia"
+      },
+      {
         "command": "varia.cleanup",
         "title": "Cleanup Report",
         "category": "Varia",
@@ -153,9 +174,14 @@
           "group": "navigation@2"
         },
         {
+          "command": "varia.fix",
+          "when": "view == varia.features",
+          "group": "navigation@2"
+        },
+        {
           "command": "varia.cleanup",
           "when": "view == varia.features",
-          "group": "navigation@3"
+          "group": "navigation@4"
         }
       ],
       "view/item/context": [
@@ -213,6 +239,31 @@
         {
           "command": "varia.runtime.setFlag",
           "when": "false"
+        },
+        {
+          "command": "varia.makeFeature",
+          "when": "varia.active && editorLangId == dart"
+        },
+        {
+          "command": "varia.adopt",
+          "when": "varia.active && editorLangId == dart"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "varia.makeFeature",
+          "when": "varia.active && editorLangId == dart",
+          "group": "varia@1"
+        },
+        {
+          "command": "varia.adopt",
+          "when": "varia.active && editorLangId == dart",
+          "group": "varia@2"
+        },
+        {
+          "command": "varia.markEdit",
+          "when": "varia.active && editorLangId == dart",
+          "group": "varia@3"
         }
       ]
     }

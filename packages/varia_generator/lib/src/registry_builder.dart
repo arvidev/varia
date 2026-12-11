@@ -18,7 +18,16 @@ const _variantChecker = TypeChecker.typeNamed(Variant, inPackage: 'varia');
 /// - `lib/varia.manifest.json`: the same features with every annotation value
 ///   already resolved (constants included) and a digest of the sources, read
 ///   by `varia_cli` and the editor tooling.
+///
+/// Release builds leave out the variants still in `dev` and the `deprecated`
+/// ones that are not the default, so unfinished and retired code is not in
+/// the binary (`release_filter: false` in build.yaml keeps every variant).
 class VariaRegistryBuilder implements Builder {
+  VariaRegistryBuilder({this.releaseFilter = true});
+
+  /// Whether release builds leave out dev and retired variants.
+  final bool releaseFilter;
+
   @override
   Map<String, List<String>> get buildExtensions => const {
         r'$lib$': ['varia.g.dart', 'varia.manifest.json'],
@@ -81,6 +90,7 @@ class VariaRegistryBuilder implements Builder {
                 'type': f.typeName,
                 'path': path(f.libraryUri),
                 'description': f.description,
+                'owner': f.owner,
                 'variants': [
                   for (final v in f.variants)
                     {
@@ -93,6 +103,10 @@ class VariaRegistryBuilder implements Builder {
                       'isDefault': v.isDefault,
                       'status': v.status.name,
                       'requires': v.requires,
+                      'owner': v.owner,
+                      'ticket': v.ticket,
+                      'created': v.created,
+                      'expires': v.expires,
                     },
                 ],
               },
@@ -132,6 +146,7 @@ class VariaRegistryBuilder implements Builder {
     return features[id] = _FeatureInfo(
       id: id,
       description: reader.peek('description')?.stringValue,
+      owner: reader.peek('owner')?.stringValue,
       typeName: featureElement.name!,
       libraryUri: featureElement.library.uri,
     );
@@ -169,6 +184,17 @@ class VariaRegistryBuilder implements Builder {
           item.toStringValue()!,
       ];
     });
+    String? date(String field) {
+      final value = reader.peek(field)?.stringValue;
+      if (value != null && !_isDate(value)) {
+        throw InvalidGenerationSourceError(
+          '@Variant $field of $name must be a date as 2026-12-11, not "$value".',
+          element: cls,
+        );
+      }
+      return value;
+    }
+
     return _VariantInfo(
       id: reader.read('id').stringValue,
       className: name,
@@ -181,6 +207,10 @@ class VariaRegistryBuilder implements Builder {
       status: VariantStatus.values[statusIndex],
       requires: requires,
       description: reader.peek('description')?.stringValue,
+      owner: reader.peek('owner')?.stringValue,
+      ticket: reader.peek('ticket')?.stringValue,
+      created: date('created'),
+      expires: date('expires'),
     );
   }
 
@@ -204,6 +234,8 @@ class VariaRegistryBuilder implements Builder {
         '${prefixes.putIfAbsent(uri, () => 'i${prefixes.length}')}.$name';
 
     final body = StringBuffer();
+    var usesDev = false;
+    var usesRetired = false;
     for (final feature in features) {
       body
         ..writeln('  FeatureDefinition<${ref(feature.libraryUri, feature.typeName)}>(')
@@ -211,8 +243,20 @@ class VariaRegistryBuilder implements Builder {
       if (feature.description != null) {
         body.writeln('    description: ${_str(feature.description!)},');
       }
+      if (feature.owner != null) {
+        body.writeln('    owner: ${_str(feature.owner!)},');
+      }
       body.writeln('    variants: [');
       for (final v in feature.variants) {
+        final guard = !releaseFilter
+            ? ''
+            : v.status == VariantStatus.dev
+                ? 'if (_includeDev) '
+                : v.status == VariantStatus.deprecated && !v.isDefault
+                    ? 'if (_includeRetired) '
+                    : '';
+        if (guard.contains('Dev')) usesDev = true;
+        if (guard.contains('Retired')) usesRetired = true;
         final args = [
           _str(v.id),
           v.arguments.isEmpty
@@ -226,8 +270,12 @@ class VariaRegistryBuilder implements Builder {
           if (v.requires.isNotEmpty)
             'requires: {${v.requires.entries.map((e) => '${_str(e.key)}: [${e.value.map(_str).join(', ')}]').join(', ')}}',
           if (v.description != null) 'description: ${_str(v.description!)}',
+          if (v.owner != null) 'owner: ${_str(v.owner!)}',
+          if (v.ticket != null) 'ticket: ${_str(v.ticket!)}',
+          if (v.created != null) 'created: ${_str(v.created!)}',
+          if (v.expires != null) 'expires: ${_str(v.expires!)}',
         ];
-        body.writeln('      VariantDefinition(${args.join(', ')}),');
+        body.writeln('      ${guard}VariantDefinition(${args.join(', ')}),');
       }
       body
         ..writeln('    ],')
@@ -241,6 +289,26 @@ class VariaRegistryBuilder implements Builder {
       ..writeln()
       ..writeln("import 'package:varia/varia.dart';");
     prefixes.forEach((uri, prefix) => out.writeln("import '$uri' as $prefix;"));
+    if (usesDev || usesRetired) {
+      out
+        ..writeln()
+        ..writeln('// Release builds leave out variants still in dev and '
+            'deprecated variants')
+        ..writeln('// that are not the default, so that code is not in the '
+            'binary. Build with')
+        ..writeln('// --dart-define=VARIA_INCLUDE_DEV=true (a QA build) or '
+            'VARIA_INCLUDE_RETIRED=true')
+        ..writeln('// to keep them.')
+        ..writeln("const _release = bool.fromEnvironment('dart.vm.product');");
+      if (usesDev) {
+        out.writeln('const _includeDev = '
+            "!_release || bool.fromEnvironment('VARIA_INCLUDE_DEV');");
+      }
+      if (usesRetired) {
+        out.writeln('const _includeRetired = '
+            "!_release || bool.fromEnvironment('VARIA_INCLUDE_RETIRED');");
+      }
+    }
     out
       ..writeln()
       ..writeln('/// Every feature and variant declared in this package.')
@@ -250,6 +318,10 @@ class VariaRegistryBuilder implements Builder {
     return out.toString();
   }
 }
+
+bool _isDate(String value) =>
+    RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value) &&
+    DateTime.tryParse(value) != null;
 
 String _str(String value) =>
     "'${value.replaceAll(r'\', r'\\').replaceAll("'", r"\'").replaceAll(r'$', r'\$').replaceAll('\n', r'\n')}'";
@@ -272,12 +344,14 @@ class _FeatureInfo {
   _FeatureInfo({
     required this.id,
     required this.description,
+    required this.owner,
     required this.typeName,
     required this.libraryUri,
   });
 
   final String id;
   final String? description;
+  final String? owner;
   final String typeName;
   final Uri libraryUri;
   final List<_VariantInfo> variants = [];
@@ -296,6 +370,10 @@ class _VariantInfo {
     required this.status,
     required this.requires,
     required this.description,
+    required this.owner,
+    required this.ticket,
+    required this.created,
+    required this.expires,
   });
 
   final String id;
@@ -309,6 +387,10 @@ class _VariantInfo {
   final VariantStatus status;
   final Map<String, List<String>> requires;
   final String? description;
+  final String? owner;
+  final String? ticket;
+  final String? created;
+  final String? expires;
 }
 
 /// SHA-256 over every `lib/**.dart` file except generated `*.g.dart`, in path

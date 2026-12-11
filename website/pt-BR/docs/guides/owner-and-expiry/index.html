@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dono, ticket e validade · Varia</title>
+<meta name="description" content="Opcionais, na feature e em cada versão:">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/guides/owner-and-expiry/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/guides/owner-and-expiry/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/guides/owner-and-expiry/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="dono-ticket-e-validade">Dono, ticket e validade</h1>
+<p>Opcionais, na feature e em cada versão:</p>
+<pre><code class="language-dart">@Feature('checkout', owner: 'pagamentos')
+abstract class Checkout { ... }
+
+@Variant('v3', flag: 'checkout_v3', ticket: 'PAY-123', created: '2026-12-11')
+class CheckoutV3 extends Checkout { ... }
+</code></pre>
+<pre><code class="language-yaml"># varia.yaml
+default_lifetime: 90d          # 90 dias depois de criada, a versão deve ser a padrão ou sair
+expired: warn                  # ou fail: o varia check falha no CI
+ticket_url: https://empresa.atlassian.net/browse/{ticket}
+</code></pre>
+<ul>
+<li>O <code>varia variant</code> e o auto variant preenchem o <code>created</code> e tiram o <code>ticket</code>
+do nome do branch (<code>feature/PAY-123-novo-checkout</code>).</li>
+<li>Sem <code>created</code>, vale a data do primeiro commit do arquivo.
+<code>expires: '2027-03-01'</code> numa versão substitui o <code>default_lifetime</code>.</li>
+<li>O <code>status</code>, o <code>report</code>, a extensão do VS Code, o painel de debug e o
+<code>varia mcp</code> mostram o dono, o ticket (como link) e a validade. O <code>check</code>
+avisa sobre versões vencidas (ainda em dev ou rollout, ou live sem ser a
+padrão), ou falha com <code>expired: fail</code>.</li>
+</ul>
+</article>
+</main>
+</div>
+</body>
+</html>

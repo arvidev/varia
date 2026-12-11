@@ -23,7 +23,7 @@ Ele lê todo <code>@Feature</code> e <code>@Variant</code> do seu pacote e escre
 <code>lib/varia.g.dart</code> com <code>variaFeatures</code>, a lista que você passa para o <code>Varia</code>.</p>
 <pre><code class="language-yaml">dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.4
+  varia_generator: ^0.0.5
 </code></pre>
 <pre><code class="language-bash">dart run build_runner build
 </code></pre>
@@ -45,13 +45,29 @@ versões podem vir de constantes (<code>@Variant(kV2, flag: Flags.v2)</code>), m
 resumo (digest) das fontes. O <code>varia_cli</code> e a extensão do VS Code leem esse
 arquivo; quando as fontes mudam e o resumo não bate mais, eles avisam até o
 <code>build_runner</code> rodar de novo. <strong>Commite junto com o <code>lib/varia.g.dart</code>.</strong></p>
+<p><strong>Builds de release.</strong> No <code>lib/varia.g.dart</code>, as versões ainda em <code>dev</code> e as
+<code>deprecated</code> que não são a padrão ficam dentro de um <code>if</code> constante: o build de
+release as remove na compilação, debug e profile mantêm.
+<code>--dart-define=VARIA_INCLUDE_DEV=true</code> (e <code>VARIA_INCLUDE_RETIRED=true</code>) mantém
+num build de release, para o QA. Para manter todas:</p>
+<pre><code class="language-yaml"># build.yaml do app
+targets:
+  $default:
+    builders:
+      varia_generator:registry:
+        options:
+          release_filter: false
+</code></pre>
+<p>O manifesto também leva <code>owner</code>, <code>ticket</code>, <code>created</code> e <code>expires</code> de cada
+versão, e versões que estendem outra versão (feitas pelo auto variant)
+pertencem à feature dela.</p>
 <h2 id="exemplo">Exemplo</h2>
 <pre><code class="language-yaml"># pubspec.yaml
 dependencies:
-  varia_flutter: ^0.0.4
+  varia_flutter: ^0.0.5
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.4
+  varia_generator: ^0.0.5
 </code></pre>
 <pre><code class="language-dart">// lib/features/welcome/welcome.dart
 @Feature('welcome')

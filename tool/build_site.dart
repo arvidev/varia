@@ -40,6 +40,7 @@ const sources = {
   'generator': ('docs/generator.md', 'docs/generator.pt-BR.md'),
   'lints': ('docs/lints.md', 'docs/lints.pt-BR.md'),
   'mcp': ('docs/mcp.md', 'docs/mcp.pt-BR.md'),
+  'rules': ('docs/rules.md', 'docs/rules.pt-BR.md'),
   'vscode': ('docs/vscode.md', 'docs/vscode.pt-BR.md'),
 };
 
@@ -201,6 +202,11 @@ const guidePages = {
   'editor-warnings-analyzer-plugin': 'editor-warnings',
   'report-what-runs-where': 'report',
   'two-branches-created-the-same-version': 'conflicts',
+  'auto-variant-edit-and-let-varia-make-the-version': 'auto-variant',
+  'command-order-while-you-work': 'command-order',
+  'owner-ticket-and-expiry': 'owner-and-expiry',
+  'what-release-builds-include': 'release-builds',
+  'turn-an-existing-class-into-a-feature': 'existing-class',
   'ai-agents-mcp': 'ai-agents',
   'example-app': 'example',
 };
@@ -220,6 +226,8 @@ final docsPages = [
   for (final MapEntry(:key, :value) in guidePages.entries)
     PageSpec('docs/guides/$value/', [Section(key)], group: guides),
   PageSpec('docs/reference/', [WholeFile('reference')], group: referenceGroup),
+  PageSpec('docs/rules/', [WholeFile('rules')],
+      title: ('Edit rules', 'Regras de edição'), group: referenceGroup),
 ];
 
 final toolsPages = [
@@ -692,7 +700,7 @@ context.feature<Welcome>().build(context);''', label: '<span class="compare-labe
 </div>
 <h2>${t('For AI agents too', 'Para agentes de IA também')}</h2>
 <p class="section-lead">${t('Register <code>varia mcp</code> in Claude Code, Cursor, Copilot or Codex: the agent sees which versions are shipped, creates the next one, runs the same check as CI and switches versions in the running app.', 'Registre o <code>varia mcp</code> no Claude Code, Cursor, Copilot ou Codex: o agente vê quais versões já foram publicadas, cria a próxima, roda a mesma verificação do CI e troca versões no app rodando.')}</p>
-${_code('json', '{"mcpServers": {"varia": {"command": "varia", "args": ["mcp", "--project", "${t('/path/to/app', '/caminho/do/app')}"]}}}')}
+${_code('json', '{"mcpServers": {"varia": {"command": "dart", "args": ["run", "varia_cli:varia", "mcp"]}}}', label: '.mcp.json · ${t('root of the app', 'raiz do app')}')}
 </main>''';
   return _html(lang, '', t('Varia · Feature variants for Flutter', 'Varia · Versões de features para Flutter'), body,
       description: t(

@@ -97,6 +97,7 @@ abstract final class VariaServiceExtensions {
               return {
                 'id': feature.id,
                 'description': feature.description,
+                'owner': feature.owner,
                 'active': resolution.variantId,
                 'reason': resolution.reason.name,
                 'trace': resolution.trace,
@@ -108,6 +109,8 @@ abstract final class VariaServiceExtensions {
                       'status': v.status.name,
                       'flag': v.flag,
                       'isDefault': v.isDefault,
+                      'owner': v.owner ?? feature.owner,
+                      'ticket': v.ticket,
                     },
                 ],
               };

@@ -155,6 +155,19 @@ class _FeatureTile extends StatelessWidget {
         const SizedBox(height: 8),
         for (final step in resolution.trace)
           Text('• $step', style: theme.textTheme.bodySmall),
+        // Who to ask about the active variant.
+        if (feature.variant(active) case final variant?)
+          if ((variant.owner ?? feature.owner) != null || variant.ticket != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                [
+                  if ((variant.owner ?? feature.owner) case final owner?) 'owner $owner',
+                  if (variant.ticket case final ticket?) ticket,
+                ].join(' · '),
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
       ],
     );
   }

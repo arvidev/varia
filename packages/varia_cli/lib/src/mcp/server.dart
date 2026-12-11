@@ -76,6 +76,9 @@ Rules:
   protected_paths are not edited.
 - After changing annotations, run dart run build_runner build (it writes
   lib/varia.g.dart and lib/varia.manifest.json).
+- An edit of an older shipped version that newer ones also run is either a
+  fix for all of them (hotfix) or a new version. Only the user knows which:
+  when varia_fix returns "questions", ask them, never guess.
 
 Tools:
 - varia_status: every feature, its variants and environment pins.
@@ -84,6 +87,12 @@ Tools:
   dry run unless "apply": true.
 - varia_check: what CI checks; run it after every change and fix each
   violation as its "fix" says.
+- varia_fix (auto variant): moves edits made to a shipped variant into a
+  new variant on top of the newest (or the one this branch already made);
+  "moment": "pr" before a pull request. varia_flatten turns a variant made
+  of overrides into a standalone copy.
+- varia_make_feature turns a class into a feature (its code becomes v1);
+  varia_adopt turns a class into a variant of an existing feature.
 - varia_cleanup: variants that can be deleted or deprecated.
 - varia_explain: a lint rule, check result or concept of Varia.
 - varia_docs: search the Varia guide, reference and skills.

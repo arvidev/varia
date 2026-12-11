@@ -60,9 +60,29 @@ dart run varia_cli:varia help &lt;comando&gt;   # ajuda de um comando
 <td>Quando duas branches criaram a mesma versão</td>
 </tr>
 <tr>
+<td><a href="/pt-BR/tools/cli/#fix"><code>fix</code></a></td>
+<td>Auto variant: move edições de versões publicadas para uma versão nova</td>
+<td>Enquanto trabalha, em cada commit (<code>--commit</code>), antes do PR (<code>--pr</code>)</td>
+</tr>
+<tr>
 <td><a href="/pt-BR/tools/cli/#check"><code>check</code></a></td>
 <td>Barra edição de versão publicada</td>
-<td>No CI, em todo PR (e localmente antes do commit)</td>
+<td>No CI, em todo PR (<code>--pr</code>)</td>
+</tr>
+<tr>
+<td><a href="/pt-BR/tools/cli/#flatten"><code>flatten</code></a></td>
+<td>Transforma uma versão feita de sobrescritas numa cópia completa</td>
+<td>Antes de apagar a versão que ela estende</td>
+</tr>
+<tr>
+<td><a href="/pt-BR/tools/cli/#feature"><code>feature</code></a></td>
+<td>Transforma uma classe em feature; o código dela vira a v1</td>
+<td>Ao adotar o Varia em código existente</td>
+</tr>
+<tr>
+<td><a href="/pt-BR/tools/cli/#adopt"><code>adopt</code></a></td>
+<td>Transforma uma classe em versão de uma feature</td>
+<td>Quando a implementação já existe</td>
 </tr>
 <tr>
 <td><a href="/pt-BR/tools/cli/#cleanup"><code>cleanup</code></a></td>
@@ -74,9 +94,17 @@ dart run varia_cli:varia help &lt;comando&gt;   # ajuda de um comando
 <td>Gera um HTML com o que roda onde</td>
 <td>No CI ou antes de uma release</td>
 </tr>
+<tr>
+<td><a href="/pt-BR/tools/mcp/"><code>mcp</code></a></td>
+<td>Um servidor MCP para agentes de IA</td>
+<td>Registrado no agente</td>
+</tr>
 </tbody>
 </table>
-<p>Códigos de saída: <code>0</code> ok · <code>1</code> problema encontrado (<code>check</code>, <code>status</code>) · <code>64</code> uso errado (argumento faltando, feature desconhecida).</p>
+<p>Códigos de saída: <code>0</code> ok · <code>1</code> problema encontrado (<code>check</code>, <code>status</code>, <code>fix</code>) · <code>64</code> uso errado (argumento faltando, feature desconhecida).</p>
+<p>A ordem de rodar os comandos durante o trabalho está no guia:
+<a href="/pt-BR/docs/guides/command-order/">Ordem dos comandos enquanto trabalha</a>.
+O que cada tipo de edição em código publicado faz: <a href="/pt-BR/docs/rules/">regras de edição</a>.</p>
 <hr />
 <h2 id="conceitos-usados-abaixo">Conceitos usados abaixo</h2>
 <ul>
@@ -100,7 +128,16 @@ varia/environments/prd.yaml
 environments_dir: varia/environments    # onde ficam os ambientes
 protected_environments: [prd]           # versões fixadas aqui ficam protegidas
 protected_paths: [lib/core/**]          # código compartilhado tratado como publicado
+base_branch: main                       # para onde os PRs vão; o check compara com onde o branch saiu dele
+dev_environment: dev                    # onde o auto variant liga a versão nova
+default_lifetime: 90d                   # quanto tempo depois de criada a versão deve ser a padrão ou sair (d, w, m)
+expired: warn                           # warn | fail: o que uma versão vencida faz no check
+ticket_url: https://empresa.atlassian.net/browse/{ticket}
+ticket_pattern: '[A-Z][A-Z0-9]+-\d+'    # como achar o ticket no nome do branch
 </code></pre>
+<p>Com <code>--hooks</code>, instala também um hook de pre-commit do git que roda o
+<a href="/pt-BR/tools/cli/#fix"><code>varia fix --commit</code></a>; com <code>--skills</code>, escreve a skill para
+agentes de IA em <code>.claude/skills/varia/</code>.</p>
 <hr />
 <h2 id="status">status</h2>
 <p>Lista cada feature, suas versões e o que cada ambiente usa.</p>
@@ -115,11 +152,21 @@ dart run varia_cli:varia status --json   # saída para ferramentas (a extensão 
   environments: dev=auto  stg=auto  prd=v1
 </code></pre>
 <ul>
-<li><code>★</code> marca a versão padrão (<code>isDefault: true</code>).</li>
-<li>Cada linha mostra o status, a flag que liga a versão, a faixa de versão do app e o <code>requires</code>.</li>
-<li><code>environments</code> mostra o que cada ambiente diz: <code>auto</code> (as flags decidem), <code>off</code> (desligada) ou uma versão fixa.</li>
+<li>
+<p><code>★</code> marca a versão padrão (<code>isDefault: true</code>).</p>
+</li>
+<li>
+<p>Cada linha mostra o status, a flag que liga a versão, a faixa de versão do app e o <code>requires</code>.</p>
+</li>
+<li>
+<p><code>environments</code> mostra o que cada ambiente diz: <code>auto</code> (as flags decidem), <code>off</code> (desligada) ou uma versão fixa.</p>
+</li>
+<li>
+<p>Cada versão mostra também o dono, o ticket, <code>until &lt;data&gt;</code> (ou <code>expired &lt;data&gt;</code>) e <code>not in release</code> quando o build de release a deixa de fora.</p>
+</li>
 </ul>
-<p>No fim, avisa sobre problemas, como um ambiente fixando uma versão que não existe ou uma variante que não implementa nenhuma feature. <strong>Sai com código <code>1</code> se houver algum aviso.</strong></p>
+<p>No fim, avisa sobre problemas, como um ambiente fixando uma versão que não existe, um ambiente protegido fixando uma versão que o release deixa de fora ou uma variante que não implementa nenhuma feature. <strong>Sai com código <code>1</code> se houver algum aviso.</strong> As notas (versões vencidas, uma padrão ainda em dev) não mudam o código de saída.</p>
+<p>No <code>status --json</code>, cada versão traz <code>owner</code>, <code>ticket</code>, <code>ticketUrl</code>, <code>created</code> (e <code>&quot;createdFrom&quot;: &quot;git&quot;</code> quando veio do histórico), <code>expires</code>, <code>expired</code>, <code>inRelease</code> e <code>extends</code> (a versão que ela estende, quando é feita de sobrescritas).</p>
 <p>Ids, flags e versões escritos com <strong>constantes</strong> (<code>@Variant(kV2, flag: Flags.v2)</code>) vêm do <code>lib/varia.manifest.json</code>, gerado pelo <code>build_runner</code>. Se o
 manifesto não existe ou está mais velho que as fontes, o <code>status</code> avisa
 (<code>run dart run build_runner build</code>) e lista só o que consegue ler do texto. No
@@ -275,11 +322,92 @@ depois renomeia a sua.</p>
 flag, ids que já existem e ids escritos com uma expressão (<code>@Variant(kV3)</code>):
 nesse caso, renomeie a constante à mão.</p>
 <hr />
+<h2 id="fix">fix</h2>
+<p>O <strong>auto variant</strong>: move as edições de versões publicadas para uma versão em
+dev, em cima da mais nova publicada, em vez de o <code>check</code> falhar. Cada caso
+está nas <a href="/pt-BR/docs/rules/">regras de edição</a>.</p>
+<pre><code class="language-bash">dart run varia_cli:varia fix                              # enquanto trabalha
+dart run varia_cli:varia fix --commit                     # hook de pre-commit (varia init --hooks)
+dart run varia_cli:varia fix --pr                         # antes de abrir ou atualizar um pull request
+dart run varia_cli:varia fix --new checkout@v1.total      # esta edição de versão antiga é versão nova
+dart run varia_cli:varia fix --hotfix checkout@v1.total   # esta edição corrige o que os usuários rodam
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Opção</th>
+<th>Padrão</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--commit</code></td>
+<td>desligado</td>
+<td>Momento do commit: só arquivos em stage; faz stage do resultado e sai com <code>1</code> quando moveu algo, para o commit parar e você revisar</td>
+</tr>
+<tr>
+<td><code>--pr</code></td>
+<td>desligado</td>
+<td>Momento do pull request: faz fetch do <code>base_branch</code>, compara com <code>origin/&lt;base_branch&gt;</code> e renumera versões cujo id outro branch levou antes</td>
+</tr>
+<tr>
+<td><code>--base &lt;ref&gt;</code></td>
+<td>onde o branch saiu do <code>base_branch</code></td>
+<td>Com o que comparar</td>
+</tr>
+<tr>
+<td><code>--new &lt;alvo&gt;</code></td>
+<td>-</td>
+<td>A edição é versão nova: <code>feature@id</code> ou <code>feature@id.membro</code>. Pode repetir</td>
+</tr>
+<tr>
+<td><code>--hotfix &lt;alvo&gt;</code></td>
+<td>-</td>
+<td>A edição é correção e fica onde está: <code>feature@id</code> ou <code>feature@id.membro</code>. Pode repetir</td>
+</tr>
+<tr>
+<td><code>--dry-run</code></td>
+<td>desligado</td>
+<td>Só mostra o que mudaria</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>desligado</td>
+<td>O resultado em JSON (<code>actions</code>, <code>notes</code>, <code>conflicts</code>, <code>questions</code>, <code>written</code>); nunca pergunta</td>
+</tr>
+<tr>
+<td><code>--no-build</code></td>
+<td>roda</td>
+<td>Não roda o <code>dart run build_runner build</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Uma versão por pull request.</strong> A primeira edição cria a próxima versão
+(<code>v3</code>, flag <code>checkout_v3</code>, <code>created</code> de hoje, o <code>ticket</code> do nome do branch);
+as seguintes no branch vão para essa mesma versão.</li>
+<li><strong>Métodos viram sobrescritas.</strong> Quando só métodos, getters ou setters
+mudaram (não privados, não static, sem usar nomes privados do arquivo), a
+versão nova estende a mais nova publicada e sobrescreve só esses, com um
+construtor que repassa as dependências. Qualquer outra mudança na mais nova
+faz da versão nova uma cópia do arquivo dela, com os outros arquivos
+editados copiados como o <code>fork</code> faz.</li>
+<li><strong>Hotfix ou versão nova.</strong> Editar uma versão antiga que as mais novas também
+rodam é correção para todas ou versão nova: o <code>fix</code> pergunta no terminal;
+fora dele, lista a edição e sai com <code>1</code> até você responder com <code>--new</code>,
+<code>--hotfix</code> ou um comentário <code>// varia: new</code> / <code>// varia: hotfix &lt;motivo&gt;</code>
+acima do membro.</li>
+<li>Os arquivos publicados editados voltam a ser como na base (hotfixes ficam),
+a flag é ligada no <code>dev_environment</code> e o <code>build_runner</code> roda.</li>
+<li>O que ele não consegue mover fica listado e continua editado, com o que
+fazer.</li>
+</ul>
 <h2 id="check">check</h2>
-<p>Falha quando uma versão publicada foi editada em vez de ganhar uma versão nova. É o que garante a regra no time.</p>
-<pre><code class="language-bash">dart run varia_cli:varia check                          # compara com o último commit (HEAD)
-dart run varia_cli:varia check --base origin/main       # no CI: compara com a branch alvo do PR
-dart run varia_cli:varia check --allow checkout@v1      # aceita edição (hotfix)
+<p>Falha quando uma versão publicada foi editada em vez de ganhar uma versão nova. É o que garante a regra no time. Não grava nada.</p>
+<pre><code class="language-bash">dart run varia_cli:varia check                          # compara com onde o branch saiu da main
+dart run varia_cli:varia check --pr                     # no CI: faz fetch da main antes
+dart run varia_cli:varia check --hotfix checkout@v1     # aceita um hotfix da versão inteira
 </code></pre>
 <table>
 <thead>
@@ -292,18 +420,18 @@ dart run varia_cli:varia check --allow checkout@v1      # aceita edição (hotfi
 <tbody>
 <tr>
 <td><code>--base &lt;ref&gt;</code></td>
-<td><code>HEAD</code></td>
+<td>onde o branch saiu do <code>base_branch</code> (<code>origin/main</code> ou <code>main</code>), senão <code>HEAD</code></td>
 <td>Com o que comparar (inclui mudanças ainda não commitadas)</td>
 </tr>
 <tr>
-<td><code>--allow &lt;feature@id&gt;</code></td>
-<td>-</td>
-<td>Aceita a edição de uma versão publicada. Pode repetir. Também lido de <code>VARIA_ALLOW=checkout@v1,pix@v1</code></td>
+<td><code>--pr</code></td>
+<td>desligado</td>
+<td>Faz fetch do <code>base_branch</code> antes</td>
 </tr>
 <tr>
-<td><code>--allow path:&lt;padrão&gt;</code></td>
+<td><code>--hotfix &lt;alvo&gt;</code></td>
 <td>-</td>
-<td>Aceita a edição em caminhos protegidos, ex.: <code>path:lib/core/api.dart</code> ou <code>path:lib/core/**</code></td>
+<td>Aceita a edição como correção: <code>feature@id</code>, <code>feature@id.membro</code>, <code>feature@contract</code>, ou <code>path:&lt;padrão&gt;</code> para caminhos protegidos. Pode repetir. Também lido de <code>VARIA_HOTFIX=checkout@v1,pix@v1</code>. <code>--allow</code> e <code>VARIA_ALLOW</code> continuam funcionando</td>
 </tr>
 </tbody>
 </table>
@@ -319,14 +447,26 @@ dart run varia_cli:varia check --allow checkout@v1      # aceita edição (hotfi
 <tbody>
 <tr>
 <td>Editar o código da classe ou do arquivo dela</td>
-<td>✗ falha</td>
+<td>✗ falha (um comentário <code>// varia: hotfix</code> acima de cada membro editado torna ✓)</td>
 </tr>
 <tr>
 <td>Editar outro arquivo dentro da pasta dela (<code>v1/widgets/...</code>)</td>
 <td>✗ falha</td>
 </tr>
 <tr>
-<td>Mudar só a anotação (ex.: <code>status: live</code> → <code>deprecated</code>)</td>
+<td>Só formatação ou comentários</td>
+<td>✓ permitido</td>
+</tr>
+<tr>
+<td>Ciclo de vida na anotação (<code>owner</code>, <code>expires</code>, <code>live</code> → <code>deprecated</code>)</td>
+<td>✓ permitido</td>
+</tr>
+<tr>
+<td>O <code>id</code> ou a <code>flag</code>, ou <code>status</code> de volta para <code>dev</code></td>
+<td>✗ falha</td>
+</tr>
+<tr>
+<td>Mover ou renomear o arquivo, com o mesmo código</td>
 <td>✓ permitido</td>
 </tr>
 <tr>
@@ -350,11 +490,31 @@ dart run varia_cli:varia check --allow checkout@v1      # aceita edição (hotfi
 <td>✓ permitido</td>
 </tr>
 <tr>
+<td>Transformar uma versão feita de sobrescritas numa cópia (<a href="/pt-BR/tools/cli/#flatten"><code>flatten</code></a>)</td>
+<td>✓ o código é o mesmo</td>
+</tr>
+<tr>
+<td>O contrato: membro novo com corpo</td>
+<td>✓ permitido</td>
+</tr>
+<tr>
+<td>O contrato: membro abstrato novo, ou membro alterado ou removido</td>
+<td>✗ falha</td>
+</tr>
+<tr>
+<td>Versão nova com um id que a <code>main</code> já tem</td>
+<td>✗ falha (<code>varia fix --pr</code> renumera)</td>
+</tr>
+<tr>
 <td>Qualquer mudança em versão <code>dev</code> ou fora das pastas de variante</td>
 <td>✓ não é verificado (a não ser que esteja em <code>protected_paths</code>)</td>
 </tr>
 </tbody>
 </table>
+<p>Ele também avisa, sobre o código atual: versões vencidas (uma nota, ou uma
+falha com <code>expired: fail</code>), um ambiente protegido fixando uma versão que o
+build de release deixa de fora (uma falha) e cadeias de 3 ou mais versões
+(uma nota sugerindo <code>flatten</code>).</p>
 <h3 id="código-compartilhado-protected_paths">Código compartilhado: <code>protected_paths</code></h3>
 <p>Versões publicadas costumam depender de código compartilhado (models, cliente
 de API, design system). Mudar esse código muda as versões também, então dá
@@ -378,8 +538,8 @@ para protegê-lo no <code>varia.yaml</code>:</p>
 <td>✓</td>
 </tr>
 <tr>
-<td><code>--allow path:lib/core/api.dart</code> (ou um padrão)</td>
-<td>✓ registrado como permitido</td>
+<td><code>--hotfix path:lib/core/api.dart</code> (ou um padrão)</td>
+<td>✓ registrado como hotfix</td>
 </tr>
 </tbody>
 </table>
@@ -397,19 +557,56 @@ em constante deixam de ser verificadas.</p>
     lib/features/checkout/v1/checkout_v1.dart
 
 Shipped variants are immutable: users are running them.
-Create a new variant and make the change there:
+Move the edit into a new variant automatically:
+    varia fix
+or create one and make the change there:
     varia variant checkout --from v1
-Fixing a bug in shipped code (hotfix)? Re-run with
-    --allow checkout@v1
-and explain why in the pull request.
+A fix of the shipped code itself (hotfix)? Write
+    // varia: hotfix &lt;why&gt;
+above each edited member, or re-run with
+    --hotfix checkout@v1
 </code></pre>
 <p>Sai com código <code>1</code> quando falha. Precisa de git, e no CI precisa do histórico (<code>fetch-depth: 0</code>).</p>
 <h3 id="no-github-actions">No GitHub Actions</h3>
 <pre><code class="language-yaml">- uses: actions/checkout@v4
   with:
     fetch-depth: 0
-- run: dart run varia_cli:varia check --base origin/${{ github.base_ref }}
+- run: dart run varia_cli:varia check --pr
 </code></pre>
+<hr />
+<h2 id="flatten">flatten</h2>
+<pre><code class="language-bash">dart run varia_cli:varia flatten checkout v3 [--dry-run]
+</code></pre>
+<p>Uma versão que estende outra versão (feita pelo auto variant) vira uma cópia
+dela com as sobrescritas aplicadas: o mesmo código, sem depender mais da versão
+antiga, que pode então virar deprecated e ser apagada. O <code>check</code> aceita mesmo
+com a versão já publicada. O <code>cleanup</code> avisa quando é preciso.</p>
+<hr />
+<h2 id="feature">feature</h2>
+<pre><code class="language-bash">dart run varia_cli:varia feature lib/services/payment_service.dart PaymentService [--id payment] [--live] [--dry-run]
+</code></pre>
+<p>A classe vira feature no mesmo lugar:</p>
+<ul>
+<li>o arquivo mantém o nome da classe como <strong>contrato</strong>: <code>@Feature</code>, abstrata,
+com os membros públicos como assinaturas (campos como campos <code>abstract</code>),
+os membros estáticos e os supertipos (um widget continua widget);</li>
+<li>o código vai, sem mudar, para <code>&lt;arquivo&gt;/v1/&lt;arquivo&gt;_v1.dart</code> (ou <code>v1/</code>,
+quando o arquivo já está numa pasta própria) como <code>&lt;Classe&gt;V1</code>, padrão,
+<code>live</code> com <code>--live</code> e <code>dev</code> sem; declarações privadas usadas só por ela vão
+junto;</li>
+<li>o código que criava a classe passa a criar <code>&lt;Classe&gt;V1</code>, então o app faz a
+mesma coisa, e o <code>varia_lints</code> marca cada lugar para pedir a feature ao
+Varia.</li>
+</ul>
+<p>Recusa quando a classe é abstrata, genérica, já faz parte de uma feature ou
+usa um nome privado que outro código do arquivo também usa.</p>
+<hr />
+<h2 id="adopt">adopt</h2>
+<pre><code class="language-bash">dart run varia_cli:varia adopt lib/services/fake_payment.dart FakePayment --feature payment [--id v3] [--live]
+</code></pre>
+<p>A classe vira versão onde está: <code>implements Contrato</code> vira <code>extends Contrato</code>
+(ou o <code>extends</code> é adicionado), o <code>@Variant</code> ganha o próximo id e uma flag, e
+o <code>@override</code> entra no que o contrato declara.</p>
 <hr />
 <h2 id="cleanup">cleanup</h2>
 <p>Mostra o que pode ser apagado e o que já pode ser marcado como <code>deprecated</code>. Não apaga nada, só informa.</p>
@@ -435,7 +632,7 @@ deprecate shipping@v1  prd pins a newer variant; set status: VariantStatus.depre
 </tr>
 <tr>
 <td><code>blocked</code></td>
-<td>Versão <code>deprecated</code> que ainda não pode sair, com o motivo (fixada, é padrão ou é importada)</td>
+<td>Versão <code>deprecated</code> que ainda não pode sair, com o motivo (fixada, é padrão, é estendida por uma versão mais nova (rode <code>flatten</code> nela) ou é importada)</td>
 </tr>
 <tr>
 <td><code>deprecate</code></td>
@@ -491,7 +688,7 @@ dart run varia_cli:varia fork lib/features/checkout/v1/widgets/summary.dart  # 2
 # 3. edita os arquivos da v2
 dart run build_runner build                                  # 4. registra
 dart run varia_cli:varia check                               # 5. confere antes do commit
-# 6. PR → CI roda check --base origin/main
+# 6. PR → varia fix --pr, depois o CI roda varia check --pr
 # 7. liga a flag checkout_v2 aos poucos; v2 vira rollout → live; prd fixa v2
 # 8. v1 vira deprecated
 dart run varia_cli:varia cleanup                             # 9. mostra quando a v1 pode sair

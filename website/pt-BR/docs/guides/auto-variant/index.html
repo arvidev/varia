@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auto variant: edite e deixe o Varia criar a versão · Varia</title>
+<meta name="description" content="Editar o arquivo publicado é o que todo mundo faz primeiro. O auto variant transforma essa edição numa versão nova em vez de um erro:">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/guides/auto-variant/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/guides/auto-variant/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/guides/auto-variant/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="auto-variant-edite-e-deixe-o-varia-criar-a-versão">Auto variant: edite e deixe o Varia criar a versão</h1>
+<p>Editar o arquivo publicado é o que todo mundo faz primeiro. O <strong>auto variant</strong>
+transforma essa edição numa versão nova em vez de um erro:</p>
+<pre><code class="language-bash">dart run varia_cli:varia fix
+</code></pre>
+<pre><code>created lib/features/welcome/v2/welcome_v2.dart
+welcome@v2 overrides build (from v1) on top of v1
+restored lib/features/welcome/v1/welcome_v1.dart
+moved the edits of welcome@v1 into welcome@v2 (new)
+turned on &quot;welcome_v2&quot; in varia/environments/dev.yaml
+</code></pre>
+<ul>
+<li><strong>A v1 volta a ser como foi publicada</strong> e a edição vai para a v2, atrás da
+flag dela, que é ligada em dev para você ver a mudança na hora.</li>
+<li><strong>Quando só métodos mudaram</strong>, a v2 estende a v1 e sobrescreve só esses: a
+versão nova é a mudança e nada mais. Senão (mudou um campo, o construtor ou
+algo privado do arquivo) a v2 é uma cópia da v1 com a edição, e outros
+arquivos editados da v1 são copiados para a v2 (como o <code>fork</code> faz).</li>
+<li><strong>Em cima da mais nova.</strong> Edite qualquer versão, até a v1: a mudança vai
+para uma versão nova em cima da mais nova publicada, então nada do que a v2
+e a v3 mudaram se perde.</li>
+<li><strong>Hotfix ou versão nova?</strong> Editar uma versão antiga que versões mais novas
+também rodam (a v3 herda aquele método da v1) é uma correção para todas ou
+uma versão nova. Só você sabe, então o <code>varia fix</code> pergunta: no terminal,
+num quick pick no VS Code, ou por um comentário que você escreve acima do
+membro, <code>// varia: hotfix &lt;motivo&gt;</code> ou <code>// varia: new</code>.</li>
+<li><strong>Uma versão por pull request.</strong> A comparação parte de onde o branch saiu da
+<code>main</code> (<code>base_branch</code> no <code>varia.yaml</code>). A primeira edição cria a v2; as
+seguintes no mesmo branch vão para essa mesma v2, não para v3, v4… Se a v2 já
+mudou o mesmo método, ele para e diz para editar a v2.</li>
+<li>Depois, <code>varia flatten welcome v2</code> transforma uma versão feita de
+sobrescritas numa cópia completa, para a v1 poder ser apagada. O <code>check</code>
+aceita mesmo com a v2 já publicada, porque o código é o mesmo.</li>
+</ul>
+<p>O que acontece em cada caso (um método que chama <code>super</code>, o contrato, duas
+versões editadas no mesmo pull request, uma versão deprecated…) está nas
+<a href="/pt-BR/docs/rules/">regras de edição</a>. A extensão do VS Code tem isso no
+painel (ícone de varinha), e agentes de IA recebem como <code>varia_fix</code> pelo
+<code>varia mcp</code>.</p>
+</article>
+</main>
+</div>
+</body>
+</html>

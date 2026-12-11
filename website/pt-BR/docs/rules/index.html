@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regras de edição · Varia</title>
+<meta name="description" content="O Varia muda código por adição: uma versão que os usuários rodam nunca é editada, a mudança vai para uma versão nova atrás de uma flag. Esta página lista…">
+<link rel="canonical" href="https://varia.arvidev.com/pt-BR/docs/rules/">
+<link rel="alternate" hreflang="pt-BR" href="https://varia.arvidev.com/pt-BR/docs/rules/">
+<link rel="alternate" hreflang="en" href="https://varia.arvidev.com/docs/rules/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<main class="content">
+<article>
+<h1 id="regras-de-edição">Regras de edição</h1>
+<p>O Varia muda código por adição: uma versão que os usuários rodam nunca é
+editada, a mudança vai para uma versão nova atrás de uma flag. Esta página
+lista cada tipo de edição em código publicado, o que o <code>varia check</code> diz, o
+que o <code>varia fix</code> (o auto variant) faz com ela e o que você pode escolher. Os
+números são fixos, então um pull request pode citar &quot;regra 19&quot;.</p>
+<h2 id="termos">Termos</h2>
+<table>
+<thead>
+<tr>
+<th>Termo</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Publicada</strong></td>
+<td>Variante com status diferente de <code>dev</code>, ou fixada por um ambiente protegido (<code>protected_environments</code> do <code>varia.yaml</code>, <code>prd</code> por padrão). Usuários rodam ela.</td>
+</tr>
+<tr>
+<td><strong>Mais nova</strong></td>
+<td>A variante publicada de maior id da feature.</td>
+</tr>
+<tr>
+<td><strong>Cadeia</strong></td>
+<td>Variantes que estendem outras: <code>v1 ← v2 ← v3</code>. Um método que a v3 não sobrescreve roda o da v2, ou o da v1.</td>
+</tr>
+<tr>
+<td><strong>Variante do branch</strong></td>
+<td>Variante <code>dev</code> criada neste branch, que não existe na base.</td>
+</tr>
+<tr>
+<td><strong>Base</strong></td>
+<td>Onde o branch saiu do <code>base_branch</code> do <code>varia.yaml</code> (<code>main</code>). Edição é o que mudou desde então.</td>
+</tr>
+<tr>
+<td><strong>Alcance</strong></td>
+<td>As versões publicadas que rodam um membro editado: a editada, mais toda versão que o herda ou o chama com <code>super</code>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="suas-opções">Suas opções</h2>
+<p>Cada caso abaixo diz quais servem.</p>
+<table>
+<thead>
+<tr>
+<th>Opção</th>
+<th>Como</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A. Automático</strong></td>
+<td><code>varia fix</code> move a edição para uma variante nova, ou para a variante do branch.</td>
+</tr>
+<tr>
+<td><strong>B. Hotfix</strong></td>
+<td>Mantém a edição onde está, como correção do que os usuários rodam: um comentário <code>// varia: hotfix &lt;motivo&gt;</code> acima do membro editado, ou <code>--hotfix feature@v1.membro</code> (<code>feature@v1</code> para a variante inteira). O <code>check</code> aceita e mostra o alcance.</td>
+</tr>
+<tr>
+<td><strong>C. Manual</strong></td>
+<td><code>varia variant feature --from v1</code> e faça a mudança na cópia.</td>
+</tr>
+<tr>
+<td><strong>D. Desfazer</strong></td>
+<td><code>git restore</code> no arquivo.</td>
+</tr>
+<tr>
+<td><strong>E. Prévia</strong></td>
+<td><code>--dry-run</code> em <code>fix</code>, <code>variant</code>, <code>fork</code> e nos outros mostra o plano sem gravar.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="hotfix-ou-versão-nova">Hotfix ou versão nova</h2>
+<p>Editar a versão mais nova é versão nova: o <code>varia fix</code> move a edição, a não
+ser que você a marque como hotfix.</p>
+<p>Editar uma versão <strong>mais antiga</strong> é diferente quando versões mais novas também
+rodam aquele código. Com <code>v1 ← v2</code>, em que a v2 não sobrescreve <code>total()</code>,
+editar <code>total()</code> na v1 muda a v1 e a v2. Isso é uma de duas coisas, e só você
+sabe qual:</p>
+<ul>
+<li><strong>uma correção para todas</strong> (hotfix): a edição fica na v1 e alcança v1 e v2;</li>
+<li><strong>uma versão nova daquele método</strong>: a edição vai para uma v3 nova em cima da
+v2, e os usuários seguem com o <code>total()</code> antigo até a v3 ser liberada.</li>
+</ul>
+<p>O <code>varia fix</code> não adivinha. Ele pergunta, e você responde do jeito que fizer
+sentido no momento:</p>
+<table>
+<thead>
+<tr>
+<th>Onde</th>
+<th>Como responder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No código</td>
+<td><code>// varia: hotfix PAY-12 arredondamento errado</code> ou <code>// varia: new</code> na linha acima do membro. Funciona em todo lugar: terminal, hook, CI, editor.</td>
+</tr>
+<tr>
+<td>Terminal</td>
+<td>O <code>varia fix</code> pergunta em cada edição assim: <code>[n] new version  [h] hotfix  [s] skip</code>.</td>
+</tr>
+<tr>
+<td>Linha de comando</td>
+<td><code>varia fix --new checkout@v1.total</code> ou <code>--hotfix checkout@v1.total</code>.</td>
+</tr>
+<tr>
+<td>VS Code</td>
+<td>O <strong>Auto Variant</strong> mostra um quick pick por edição; <strong>Varia: Mark Edit of Shipped Code</strong> escreve o comentário.</td>
+</tr>
+<tr>
+<td>Agentes de IA</td>
+<td>O <code>varia_fix</code> devolve a edição em <code>questions</code>; o agente pergunta a você e chama de novo com <code>new</code> ou <code>hotfix</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>O comentário <code>// varia: new</code> é consumido: não vai junto para a variante nova.
+O <code>// varia: hotfix</code> fica, como registro da correção no código e no
+<code>git blame</code>. Um comentário só conta na mudança que o adiciona: a próxima
+edição do mesmo membro é uma pergunta nova.</p>
+<h3 id="o-que-o-super-muda">O que o <code>super</code> muda</h3>
+<p>Um método que chama <code>super</code> roda código da versão abaixo dele. Mover o método
+muda o que o <code>super</code> significa, então o <code>varia fix</code> confere cada chamada
+<code>super.x</code> antes de mover:</p>
+<ul>
+<li><strong>A mais nova sobrescreve o membro e chama <code>super.membro()</code></strong> (a v2 tem
+<code>int total() =&gt; super.total() + 1;</code> e você edita o <code>total()</code> da v1): a
+edição também roda dentro da v2, mas uma variante nova não consegue mudar só
+a parte que a v2 herda. Opções: fazer a mudança na v2 (aí o <code>varia fix</code> move,
+regra 18), ou B.</li>
+<li><strong>A edição chama <code>super</code> de algo que, na variante nova, cairia em outro
+código</strong> (você edita o <code>total()</code> da v2, que chama <code>super.total()</code>; em cima da
+v2, essa chamada cairia no <code>total()</code> antigo da v2): quando a v2 é a mais
+nova, a variante nova vira uma cópia do arquivo da v2 (o <code>super</code> continua
+sendo a v1). Fora isso, o <code>varia fix</code> para: C.</li>
+</ul>
+<h2 id="os-momentos">Os momentos</h2>
+<p>O <code>varia fix</code> roda em três momentos; o <code>varia check</code> é a barreira.</p>
+<table>
+<thead>
+<tr>
+<th>Momento</th>
+<th>Comando</th>
+<th>Compara com</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Enquanto trabalha</strong></td>
+<td><code>varia fix</code></td>
+<td>a base</td>
+<td>Move edições, pergunta no terminal, nunca faz stage. Rode quantas vezes quiser.</td>
+</tr>
+<tr>
+<td><strong>Commit</strong></td>
+<td><code>varia fix --commit</code> (o hook do <code>varia init --hooks</code>)</td>
+<td>a base</td>
+<td>Só arquivos em stage. Faz stage do que moveu e para o commit para você revisar; commite de novo e passa. Arquivo em stage com mudanças fora do stage é recusado.</td>
+</tr>
+<tr>
+<td><strong>Pull request</strong></td>
+<td><code>varia fix --pr</code></td>
+<td>o <code>origin/&lt;base_branch&gt;</code> mais recente (com fetch)</td>
+<td>Renumera variantes cujo id outro branch levou antes (regra 33) e move as edições.</td>
+</tr>
+<tr>
+<td><strong>CI</strong></td>
+<td><code>varia check</code> (<code>--pr</code> faz fetch antes)</td>
+<td>a base</td>
+<td>Falha em toda regra abaixo que diz &quot;falha&quot;. Não grava nada.</td>
+</tr>
+</tbody>
+</table>
+<p>A ordem dos comandos durante o trabalho está no guia:
+<a href="/pt-BR/docs/guides/command-order/">Ordem dos comandos enquanto trabalha</a>.</p>
+<h2 id="os-casos">Os casos</h2>
+<h3 id="o-que-conta-como-edição">O que conta como edição</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Mudança numa variante publicada</th>
+<th>Resultado</th>
+<th>Opções</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Só formatação ou comentários (<code>dart format</code>, doc comment)</td>
+<td>Não é edição.</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>owner</code>, <code>ticket</code>, <code>created</code>, <code>expires</code> no <code>@Variant</code></td>
+<td>Permitido.</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>status</code> para frente: <code>dev</code> → <code>rollout</code> → <code>live</code> → <code>deprecated</code></td>
+<td>Permitido. Voltar para <code>dev</code> falha: o build de release a deixaria de fora.</td>
+<td></td>
+</tr>
+<tr>
+<td>4</td>
+<td>O <code>id</code> ou a <code>flag</code></td>
+<td>Falha: pins e config remota dependem deles.</td>
+<td>Criar outra variante (A, C).</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Arquivo movido ou renomeado, a classe igual</td>
+<td>Permitido. Imports em outros arquivos que acompanham a mudança não são edição. Movido e alterado falha.</td>
+<td></td>
+</tr>
+<tr>
+<td>6</td>
+<td>A variante apagada</td>
+<td>Só quando deprecated, não default, sem pin e sem import (o <code>varia cleanup</code> diz quando). Fora isso falha.</td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td>Arquivos gerados (<code>varia.g.dart</code>, o manifest)</td>
+<td>Ignorados.</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="onde-está-a-edição">Onde está a edição</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Editado</th>
+<th>Resultado</th>
+<th>Opções</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8</td>
+<td>A variante do branch</td>
+<td>Livre.</td>
+<td></td>
+</tr>
+<tr>
+<td>9</td>
+<td>Uma variante <code>dev</code> que já estava na base (outro pull request, não publicada)</td>
+<td>Livre.</td>
+<td></td>
+</tr>
+<tr>
+<td>10</td>
+<td>O contrato (<code>@Feature</code>)</td>
+<td>Membro novo com corpo: permitido. Membro abstrato novo, membro alterado ou removido, ou declaração da classe nova: falha, porque toda variante publicada o implementa.</td>
+<td>Dar corpo ao membro; B com <code>--hotfix feature@contract</code>.</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Outro arquivo na pasta <code>vN/</code> da variante</td>
+<td>Protegido como a classe. O <code>varia fix</code> copia o arquivo para a variante nova (como o <code>varia fork</code>).</td>
+<td>A, B, C, D</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Código compartilhado fora das variantes (services, models)</td>
+<td>Livre, a não ser que esteja em <code>protected_paths</code>; aí falha, e o <code>varia fix</code> explica em vez de mover.</td>
+<td>Código novo em arquivo novo; B com <code>--hotfix path:&lt;arquivo&gt;</code>; D</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Uma variante <code>deprecated</code></td>
+<td>Falha. Ela não ganha versão nova.</td>
+<td>B, D</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tipo-de-mudança-versões-sem-cadeia">Tipo de mudança (versões sem cadeia)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Mudança</th>
+<th>Resultado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>14</td>
+<td>Corpo de método, getter ou setter público</td>
+<td>A variante nova estende a editada e sobrescreve só aquele membro.</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Método novo</td>
+<td>Entra na variante nova do mesmo jeito.</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Método removido</td>
+<td>Herança não remove: a variante nova é uma cópia do arquivo sem ele.</td>
+</tr>
+<tr>
+<td>17</td>
+<td>Campo, construtor, membro privado ou static, ou código fora da classe</td>
+<td>A variante nova é a cópia do arquivo inteiro com a mudança.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="qual-versão-foi-editada">Qual versão foi editada</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Editada</th>
+<th>Resultado</th>
+<th>Opções</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>18</td>
+<td>A mais nova</td>
+<td>Variante nova a partir dela (regras 14 a 17).</td>
+<td>A, B, C, D</td>
+</tr>
+<tr>
+<td>19</td>
+<td>Uma mais antiga, e a mais nova herda o membro</td>
+<td>O <code>varia fix</code> pergunta: hotfix ou versão nova. Versão nova: a variante nova estende a <strong>mais nova</strong> e sobrescreve o membro.</td>
+<td>A com <code>new</code>, B, D</td>
+</tr>
+<tr>
+<td>20</td>
+<td>Uma mais antiga, mas a mais nova sobrescreve o membro por conta própria</td>
+<td>A edição nunca chega à mais nova: provavelmente é correção da antiga. O <code>varia fix</code> pergunta, e só hotfix serve.</td>
+<td>B, C, D</td>
+</tr>
+<tr>
+<td>21</td>
+<td>Uma mais antiga sem cadeia (a mais nova é cópia completa)</td>
+<td>Igual à 20. Quando a mais nova tem o mesmo código naquele membro, <code>new</code> faz a mudança em cima da mais nova.</td>
+<td>B, A com <code>new</code> quando o código é igual, C, D</td>
+</tr>
+<tr>
+<td>22</td>
+<td>Uma versão no meio da cadeia</td>
+<td>Regras 19 e 20.</td>
+<td></td>
+</tr>
+<tr>
+<td>23</td>
+<td>Mudança além de métodos (regra 17) numa versão que outras estendem</td>
+<td>Para: uma cópia perderia o que as versões de cima mudam.</td>
+<td>Fazer a mudança na mais nova; <code>varia flatten</code> antes; B</td>
+</tr>
+<tr>
+<td>24</td>
+<td>Existe uma v4 <code>dev</code> de outro pull request e você edita a v3</td>
+<td>A variante nova sai da mais nova publicada (v3) e pega o próximo id livre (v5).</td>
+<td></td>
+</tr>
+<tr>
+<td>25</td>
+<td>O default não é a mais nova (v2 live default, v3 em rollout) e você edita a v2</td>
+<td>Regras 19 e 20, em cima da mais nova publicada (v3).</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="vários-commits-no-mesmo-branch">Vários commits no mesmo branch</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Situação</th>
+<th>Resultado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>26</td>
+<td>Primeiro commit que edita código publicado</td>
+<td>Cria a variante do branch e liga a flag dela no ambiente dev.</td>
+</tr>
+<tr>
+<td>27</td>
+<td>Commits seguintes que voltam a editar código publicado</td>
+<td>Vão para a mesma variante do branch, nunca para uma nova.</td>
+</tr>
+<tr>
+<td>28</td>
+<td>O branch tem duas variantes <code>dev</code> da feature (v4, v5)</td>
+<td>As edições vão para a mais nova delas (v5).</td>
+</tr>
+<tr>
+<td>29</td>
+<td>A variante do branch já mudou aquele membro e você o edita de novo na publicada</td>
+<td>Para: edite na variante do branch.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="várias-edições-no-mesmo-pull-request">Várias edições no mesmo pull request</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Situação</th>
+<th>Resultado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>30</td>
+<td>Membros diferentes editados em versões diferentes da mesma feature</td>
+<td>Tudo numa variante nova, cada membro pelas regras 18 a 21.</td>
+</tr>
+<tr>
+<td>31</td>
+<td>O mesmo membro editado em duas versões</td>
+<td>Para: mantenha a edição em uma delas.</td>
+</tr>
+<tr>
+<td>32</td>
+<td>Várias features</td>
+<td>Uma variante nova por feature. O que dá para mover é movido; o resto é listado e o comando falha.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="equipe-e-merge">Equipe e merge</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Situação</th>
+<th>Resultado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>33</td>
+<td>Dois pull requests criam a v4 da mesma feature</td>
+<td>O <code>check</code> compara as variantes novas com a ponta do <code>base_branch</code> e falha no segundo; o <code>varia fix --pr</code> renumera para o próximo id livre (<code>varia rename</code>).</td>
+</tr>
+<tr>
+<td>34</td>
+<td>Cadeia de 3 ou mais variantes</td>
+<td>O <code>check</code> sugere <code>varia flatten</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="como-a-variante-nova-é-criada">Como a variante nova é criada</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Regra</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>35</td>
+<td>Segue o layout da variante que estende: pasta <code>vN/</code> própria, ou arquivo ao lado.</td>
+</tr>
+<tr>
+<td>36</td>
+<td>O id é o próximo depois de todo id na base, no branch, no <code>base_branch</code> agora, e de todo id apagado da pasta da feature (histórico do git). Um id, e a flag dele, nunca é reutilizado.</td>
+</tr>
+<tr>
+<td>37</td>
+<td><code>created</code> é a data de hoje, o ticket vem do nome do branch, o owner da variante editada. A flag é ligada no ambiente dev.</td>
+</tr>
+<tr>
+<td>38</td>
+<td>No momento do commit, faz stage do resultado e para o commit para revisão.</td>
+</tr>
+</tbody>
+</table>
+</article>
+</main>
+</div>
+</body>
+</html>

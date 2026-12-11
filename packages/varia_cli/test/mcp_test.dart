@@ -119,6 +119,10 @@ void main() {
         'varia_fork',
         'varia_rename',
         'varia_check',
+        'varia_fix',
+        'varia_flatten',
+        'varia_make_feature',
+        'varia_adopt',
         'varia_cleanup',
         'varia_explain',
         'varia_docs',
@@ -244,7 +248,7 @@ void main() {
       final source = File(p.join(
               repo.path, 'lib/features/checkout/v5/checkout_v5.dart'))
           .readAsStringSync();
-      expect(source, contains("@Variant('v5', flag: 'new_checkout')"));
+      expect(source, contains("@Variant('v5', flag: 'new_checkout', created: '"));
 
       final error = await client.call('varia_variant', {'feature': 'nope'});
       expect(error.isError, isTrue);
@@ -504,6 +508,49 @@ void main() {
       expect(code, 0, reason: out);
       expect(out, contains('would create lib/features/checkout/v2/button.dart'));
       expect(exists('lib/features/checkout/v2/button.dart'), isFalse);
+    });
+  });
+
+  group('auto variant and classes', () {
+    test('varia_fix moves an edit of a shipped variant, dry run first',
+        () async {
+      write('lib/features/checkout/v1/checkout_v1.dart',
+          v1.replaceFirst("button('Pay')", "button('Pay!')"));
+      final client = await connect();
+      final dry = await client.json('varia_fix');
+      expect(dry['applied'], isFalse);
+      expect(dry['actions'], contains('would create lib/features/checkout/v3/checkout_v3.dart'));
+      final applied = await client.json('varia_fix', {'apply': true});
+      expect(applied['ok'], isTrue, reason: '$applied');
+      expect(exists('lib/features/checkout/v3/checkout_v3.dart'), isTrue);
+      expect((await client.json('varia_check'))['ok'], isTrue);
+      final feature = await client.json('varia_feature', {'feature': 'checkout'});
+      final v3 = (feature['variants']! as List).last as Map;
+      expect(v3['extends'], 'CheckoutV1');
+      expect(v3['created'], isNotNull);
+    });
+
+    test('varia_make_feature and varia_adopt', () async {
+      write('lib/services/greeter.dart',
+          "class Greeter {\n  String hello() => 'hi';\n}\n");
+      write('lib/services/loud.dart',
+          "import 'greeter.dart';\n\nclass Loud implements Greeter {\n  @override\n  String hello() => 'HI';\n}\n");
+      final client = await connect();
+      final made = await client.json('varia_make_feature',
+          {'file': 'lib/services/greeter.dart', 'class': 'Greeter', 'apply': true});
+      expect(made['output'], contains('greeter: Greeter is now the contract'));
+      final adopted = await client.json('varia_adopt', {
+        'file': 'lib/services/loud.dart',
+        'class': 'Loud',
+        'feature': 'greeter',
+        'apply': true,
+      });
+      expect(adopted['output'], contains('greeter@v2: Loud now extends Greeter'));
+      final status = await client.json('varia_status');
+      final greeter = (status['features']! as List)
+          .cast<Map<String, Object?>>()
+          .firstWhere((f) => f['id'] == 'greeter');
+      expect((greeter['variants']! as List).length, 2);
     });
   });
 }

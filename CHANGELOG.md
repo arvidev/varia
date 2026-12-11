@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+## 0.0.5 (2026-12-11)
+
+### Added
+- **Auto variant** (`varia fix`): edições em versões publicadas viram uma versão nova em dev, em cima da mais nova publicada, uma por branch. Quando só métodos mudam, a versão nova sobrescreve só eles; senão é uma cópia. Os arquivos publicados voltam ao estado da base e a flag é ligada em dev. `varia flatten` transforma uma versão feita de sobrescritas numa cópia (o `check` aceita).
+- Três momentos do `varia fix`: enquanto trabalha (`varia fix`), no commit (`--commit`, o hook do `varia init --hooks`, só arquivos em stage) e antes do PR (`--pr`, compara com o `origin/main` atualizado e renumera ids que outro branch levou antes). `varia check --pr` no CI.
+- Hotfix ou versão nova: editar uma versão antiga que as mais novas também rodam (herança ou `super`) faz o `varia fix` perguntar. Resposta no terminal, por `--new`/`--hotfix feature@id.membro`, por comentário `// varia: hotfix <motivo>` ou `// varia: new` acima do membro, num quick pick do VS Code (e o comando Mark Edit of Shipped Code) ou pelo agente via MCP (`questions`). O `check` aceita hotfix marcado e mostra quais versões ele alcança.
+- Regras de edição (`docs/rules.md`, 38 casos numerados): formatação e comentários não contam; metadados e status para frente são livres; id, flag e volta para dev falham; mover arquivo é permitido; contrato aceita membro novo com corpo e barra membro abstrato novo ou alterado; id que outro branch levou falha; ids apagados nunca são reutilizados; cadeia de 3 ou mais versões sugere `flatten`.
+- Ordem dos comandos enquanto trabalha (README) e instalação do servidor MCP no Claude Code, Claude Desktop, VS Code, Cursor, Gemini CLI, Antigravity, Codex, JetBrains, Zed e Windsurf (`docs/mcp.md`). `varia mcp` sem `--project` procura o `varia.yaml` nas pastas acima e em `$CLAUDE_PROJECT_DIR`.
+- `varia feature` (classe vira feature, o código vira a v1) e `varia adopt` (classe vira versão de uma feature). No VS Code: botão direito na classe, Turn Class into Feature… / Turn Class into Variant…
+- Dono, ticket e datas: `@Feature(owner:)`, `@Variant(owner:, ticket:, created:, expires:)`; `default_lifetime`, `expired: warn|fail`, `ticket_url` no `varia.yaml`. `created` vem do git quando falta; o ticket vem do nome do branch. Aparecem no `status`, no `report`, no VS Code, no painel de debug e no MCP.
+- Builds de release deixam de fora versões em dev e versões deprecated que não são a padrão (`VARIA_INCLUDE_DEV` / `VARIA_INCLUDE_RETIRED` para QA, `release_filter: false` para desligar). O `check` falha se um ambiente protegido fixar uma versão que o release deixa de fora.
+- MCP: `varia_fix` (momento, `new`, `hotfix`, `questions`), `varia_flatten`, `varia_make_feature`, `varia_adopt`; `varia_check` com `pr` e `hotfix`; tópicos novos no `varia_explain`.
+
+### Changed
+- O `check` compara com o ponto onde o branch saiu de `base_branch` (padrão `main`), não mais com o `HEAD`.
+- `--allow` virou `--hotfix` (e `VARIA_ALLOW` virou `VARIA_HOTFIX`); os nomes antigos continuam funcionando.
+
+### Fixed
+- Documentação do `varia mcp`: o registro recomendado passa a ser pelo projeto (`dart run varia_cli:varia mcp` na raiz do app, com a versão do `pubspec.lock`). A instalação global com `--project` fica para configurações globais ou apps em subpastas. A afirmação de que o `dart run` sujava o stdout do protocolo estava errada e saiu.
+
 ## 0.0.4 (2026-12-10)
 
 ### Added

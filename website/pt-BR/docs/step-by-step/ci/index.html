@@ -27,17 +27,26 @@
     lib/features/welcome/v1/welcome_v1.dart
 
 Shipped variants are immutable: users are running them.
-Create a new variant and make the change there:
+Move the edit into a new variant automatically:
+    varia fix
+or create one and make the change there:
     varia variant welcome --from v1
+A fix of the shipped code itself (hotfix)? Write
+    // varia: hotfix &lt;why&gt;
+above each edited member, or re-run with
+    --hotfix welcome@v1
 </code></pre>
 <p>Coloque no CI para rodar em todo PR (GitHub Actions):</p>
 <pre><code class="language-yaml">- uses: actions/checkout@v4
   with:
     fetch-depth: 0
-- run: dart run varia_cli:varia check --base origin/${{ github.base_ref }}
+- run: dart run varia_cli:varia check --pr
 </code></pre>
-<p>Bug urgente em código publicado? <code>--allow welcome@v1</code> aceita a edição; explique
-o motivo no PR.</p>
+<p>O <code>--pr</code> faz fetch do <code>base_branch</code> do <code>varia.yaml</code> (<code>main</code>) e compara com o
+ponto de onde o pull request saiu. Bug urgente em código publicado? Um
+comentário <code>// varia: hotfix &lt;motivo&gt;</code> acima do membro editado o torna um
+hotfix que o <code>check</code> aceita, mostrando quais versões ele alcança. Cada caso
+está nas <a href="/pt-BR/docs/rules/">regras de edição</a>.</p>
 <p>O código compartilhado do qual as versões dependem (models, cliente de API,
 design system) também pode ser protegido, no <code>varia.yaml</code>:
 <code>protected_paths: [lib/core/**]</code>. Editar ou apagar arquivos ali passa a falhar

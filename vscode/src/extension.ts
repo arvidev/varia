@@ -8,6 +8,7 @@ import {
   RuntimeFeature,
   RuntimeFlag,
   VariantInfo,
+  classAtOffset,
   createdPaths,
   describeRuntimeFeature,
   describeRuntimeFlag,
@@ -20,6 +21,7 @@ import {
   parseStatus,
   pinnedIn,
   resolveTarget,
+  snakeCase,
   stripAnsi,
 } from './model';
 import { RuntimeConnection } from './runtime';
@@ -382,10 +384,222 @@ async function check(tree: VariaTree): Promise<void> {
   const result = await cli(project, ['check']);
   if (result.code === 0) {
     vscode.window.showInformationMessage(lastLine(result.output));
-  } else {
-    output.show(true);
-    vscode.window.showWarningMessage('A shipped variant was edited. See the Varia output.');
+    return;
   }
+  output.show(true);
+  if (!result.output.includes('varia fix')) {
+    return void vscode.window.showWarningMessage('varia check failed. See the Varia output.');
+  }
+  const choice = await vscode.window.showWarningMessage(
+    'A shipped variant was edited. Move the edits into a new variant?',
+    'Auto Variant',
+  );
+  if (choice) await autoVariant(tree, project);
+}
+
+interface FixQuestion {
+  target: string;
+  reach: string[];
+  options: ('new' | 'hotfix')[];
+  why: string;
+}
+
+interface FixResult {
+  ok: boolean;
+  changed: boolean;
+  actions: string[];
+  notes: string[];
+  conflicts: string[];
+  questions: FixQuestion[];
+  written: string[];
+}
+
+/** `varia fix --json`, logged to the Varia output. */
+async function runFix(project: Project, args: string[]): Promise<FixResult | undefined> {
+  const result = await cli(project, ['fix', '--json', '--no-build', ...args]);
+  try {
+    const json = JSON.parse(result.output.slice(result.output.indexOf('{'))) as FixResult;
+    for (const line of [...json.notes, ...json.actions, ...json.conflicts.map((c) => `! ${c}`)]) {
+      output.appendLine(line);
+    }
+    return json;
+  } catch {
+    return undefined;
+  }
+}
+
+async function autoVariant(tree: VariaTree, project?: Project): Promise<void> {
+  project ??= await pickProject(tree);
+  if (!project) return;
+  await vscode.workspace.saveAll(false);
+  let result = await runFix(project, []);
+  const written = new Set(result?.written ?? []);
+  // Edits only their author can name: a fix for every version that runs
+  // them, or a new version.
+  if (result?.questions.length) {
+    const answers: string[] = [];
+    for (const q of result.questions) {
+      const items = q.options.map((o) => ({
+        label: o === 'new' ? 'New version' : 'Hotfix',
+        description: o === 'new' ? 'move it into a new variant' : `keep it: fixes ${q.reach.join(', ')}`,
+        option: o,
+      }));
+      const pick = await vscode.window.showQuickPick(items, {
+        title: q.target,
+        placeHolder: q.why,
+        ignoreFocusOut: true,
+      });
+      if (!pick) continue;
+      answers.push(`--${pick.option}=${q.target}`);
+    }
+    if (answers.length) {
+      result = await runFix(project, answers);
+      for (const w of result?.written ?? []) written.add(w);
+    }
+  }
+  output.show(true);
+  await tree.refresh();
+  if (!result) {
+    return void vscode.window.showErrorMessage('varia fix failed. See the Varia output.');
+  }
+  const created = [...written].find((w) => w.endsWith('.dart') && !w.endsWith('.g.dart'));
+  if (created) await openFile(path.join(project.root, created));
+  if (!result.ok) {
+    return void vscode.window.showWarningMessage(
+      'Some edits could not be moved. See the Varia output.',
+    );
+  }
+  if (!written.size) {
+    return void vscode.window.showInformationMessage(
+      result.notes.some((n) => n.startsWith('hotfix'))
+        ? 'Hotfixes kept in place. Nothing else to move.'
+        : 'No shipped variant was edited.',
+    );
+  }
+  await offerBuildRunner(project, 'Edits moved into a new variant (auto variant).');
+}
+
+/**
+ * Writes `// varia: hotfix` or `// varia: new` above the member under the
+ * cursor: what the edit is, for varia fix and varia check.
+ */
+async function markEdit(): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor || editor.document.languageId !== 'dart') return;
+  const pick = await vscode.window.showQuickPick(
+    [
+      { label: 'Hotfix', description: 'a fix of the shipped code: it stays, for every version that runs it', tag: 'hotfix' },
+      { label: 'New version', description: 'varia fix moves it into a new variant', tag: 'new' },
+    ],
+    { title: 'What is this edit of shipped code?' },
+  );
+  if (!pick) return;
+  let why = '';
+  if (pick.tag === 'hotfix') {
+    const reason = await vscode.window.showInputBox({ prompt: 'Why (ticket or a few words)', ignoreFocusOut: true });
+    if (reason === undefined) return;
+    why = reason.trim() ? ` ${reason.trim()}` : '';
+  }
+  const line = editor.document.lineAt(editor.selection.active.line);
+  const indent = line.text.slice(0, line.firstNonWhitespaceCharacterIndex);
+  await editor.edit((edit) =>
+    edit.insert(line.range.start, `${indent}// varia: ${pick.tag}${why}\n`),
+  );
+}
+
+/** The Dart class under the cursor and its project. */
+function classUnderCursor(tree: VariaTree):
+  | { project: Project; file: string; className: string; document: vscode.TextDocument }
+  | undefined {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor || editor.document.languageId !== 'dart') return undefined;
+  const project = tree.projectFor(editor.document.uri);
+  if (!project) {
+    void vscode.window.showErrorMessage('This file is not inside a Varia project (no varia.yaml).');
+    return undefined;
+  }
+  const className = classAtOffset(
+    editor.document.getText(),
+    editor.document.offsetAt(editor.selection.active),
+  );
+  if (!className) {
+    void vscode.window.showErrorMessage('Put the cursor on a class.');
+    return undefined;
+  }
+  return {
+    project,
+    file: path.relative(project.root, editor.document.uri.fsPath),
+    className,
+    document: editor.document,
+  };
+}
+
+async function askShipped(className: string): Promise<boolean | undefined> {
+  const picked = await vscode.window.showQuickPick(
+    [
+      { label: 'Not yet', detail: 'The variant starts in dev.', live: false },
+      {
+        label: 'Yes, it runs in production',
+        detail: 'The variant starts live: varia check protects it.',
+        live: true,
+      },
+    ],
+    { title: `Is ${className} already in production?` },
+  );
+  return picked?.live;
+}
+
+async function makeFeature(tree: VariaTree): Promise<void> {
+  const target = classUnderCursor(tree);
+  if (!target) return;
+  const id = await vscode.window.showInputBox({
+    title: `Turn ${target.className} into a feature`,
+    prompt: 'Feature id',
+    value: snakeCase(target.className),
+    validateInput: (value) => (/^[a-z][a-z0-9_]*$/.test(value) ? undefined : 'Use a-z, 0-9 and _'),
+  });
+  if (!id) return;
+  const live = await askShipped(target.className);
+  if (live === undefined) return;
+  await target.document.save();
+  const result = await cli(target.project, [
+    'feature', target.file, target.className, '--id', id, ...(live ? ['--live'] : []),
+  ]);
+  await afterMake(tree, target.project, result, `${id}: ${target.className} is a feature; its code is v1.`);
+}
+
+async function adopt(tree: VariaTree): Promise<void> {
+  const target = classUnderCursor(tree);
+  if (!target?.project.status) return;
+  const feature = await vscode.window.showQuickPick(
+    target.project.status.features.map((f) => ({ label: f.id, description: f.type })),
+    { title: `Turn ${target.className} into a variant of…` },
+  );
+  if (!feature) return;
+  const live = await askShipped(target.className);
+  if (live === undefined) return;
+  await target.document.save();
+  const result = await cli(target.project, [
+    'adopt', target.file, target.className, '--feature', feature.label, ...(live ? ['--live'] : []),
+  ]);
+  await afterMake(tree, target.project, result, `${target.className} is a variant of ${feature.label}.`);
+}
+
+async function afterMake(
+  tree: VariaTree,
+  project: Project,
+  result: { code: number; output: string },
+  message: string,
+): Promise<void> {
+  if (result.code !== 0) {
+    output.show(true);
+    return void vscode.window.showErrorMessage(lastLine(result.output).replace(/^✗ /, ''));
+  }
+  const created = createdPaths(result.output);
+  if (created.length) await openFile(path.join(project.root, created[0]));
+  await tree.refresh();
+  if (result.output.includes('builds ')) output.show(true);
+  await offerBuildRunner(project, message);
 }
 
 async function cleanup(tree: VariaTree): Promise<void> {
@@ -453,6 +667,10 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('varia.newVariant', (arg?: unknown) => newVariant(tree, arg)),
     vscode.commands.registerCommand('varia.fork', (uri?: vscode.Uri) => fork(tree, uri)),
     vscode.commands.registerCommand('varia.check', () => check(tree)),
+    vscode.commands.registerCommand('varia.fix', () => autoVariant(tree)),
+    vscode.commands.registerCommand('varia.markEdit', () => markEdit()),
+    vscode.commands.registerCommand('varia.makeFeature', () => makeFeature(tree)),
+    vscode.commands.registerCommand('varia.adopt', () => adopt(tree)),
     vscode.commands.registerCommand('varia.cleanup', () => cleanup(tree)),
     vscode.commands.registerCommand('varia.init', () => init(tree)),
     vscode.commands.registerCommand('varia.openVariant', (file: string) => openFile(file)),

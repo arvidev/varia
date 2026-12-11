@@ -1,3 +1,9 @@
+## 0.0.5
+
+- `@Feature(owner:)` and `@Variant(owner:, ticket:, created:, expires:)`, also on `FeatureDefinition` and `VariantDefinition`: who owns a variant, its ticket, when it was created and when it should be the default or gone.
+- A feature may have no variants (release builds leave out the ones still in dev); it is then off.
+- Documentation: `varia mcp` is registered from the project (`dart run varia_cli:varia mcp` at the root of the app), so it uses the version in `pubspec.lock`; the installed command with `--project` stays for global configurations.
+
 ## 0.0.4
 
 - Documentation: the guide and references are online at https://varia.arvidev.com (English and Portuguese).

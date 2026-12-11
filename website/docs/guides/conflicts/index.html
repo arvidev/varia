@@ -27,7 +27,9 @@ dart run build_runner build
 id, flag (<code>checkout_v3</code> → <code>checkout_v4</code>), imports pointing at it and the
 environment files, in one go. The two versions are siblings: v4 is not &quot;on top
 of&quot; v3. Only <code>dev</code> versions can be renamed, since shipped ones have users
-depending on their id and flag.</p>
+depending on their id and flag. <code>varia check</code> notices it (it compares new
+versions with <code>main</code> as it is now), and <code>varia fix --pr</code> does the rename for
+you.</p>
 </article>
 </main>
 </div>

@@ -23,7 +23,7 @@ It reads every <code>@Feature</code> and <code>@Variant</code> in your package a
 <code>lib/varia.g.dart</code> with <code>variaFeatures</code>, the list you pass to <code>Varia</code>.</p>
 <pre><code class="language-yaml">dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.4
+  varia_generator: ^0.0.5
 </code></pre>
 <pre><code class="language-bash">dart run build_runner build
 </code></pre>
@@ -45,13 +45,29 @@ versions can come from constants (<code>@Variant(kV2, flag: Flags.v2)</code>), p
 digest of the sources. <code>varia_cli</code> and the VS Code extension read it; when
 the sources change and the digest no longer matches, they warn until
 <code>build_runner</code> runs again. <strong>Commit it together with <code>lib/varia.g.dart</code>.</strong></p>
+<p><strong>Release builds.</strong> In <code>lib/varia.g.dart</code>, variants still in <code>dev</code> and
+<code>deprecated</code> variants that are not the default are wrapped in a constant
+<code>if</code>: release builds compile them out, debug and profile builds keep them.
+<code>--dart-define=VARIA_INCLUDE_DEV=true</code> (and <code>VARIA_INCLUDE_RETIRED=true</code>)
+keeps them in a release build, for QA. To keep every variant:</p>
+<pre><code class="language-yaml"># build.yaml of the app
+targets:
+  $default:
+    builders:
+      varia_generator:registry:
+        options:
+          release_filter: false
+</code></pre>
+<p>The manifest also carries <code>owner</code>, <code>ticket</code>, <code>created</code> and <code>expires</code> of every
+variant, and variants that extend another variant (made by the auto variant)
+belong to the feature of that one.</p>
 <h2 id="example">Example</h2>
 <pre><code class="language-yaml"># pubspec.yaml
 dependencies:
-  varia_flutter: ^0.0.4
+  varia_flutter: ^0.0.5
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.4
+  varia_generator: ^0.0.5
 </code></pre>
 <pre><code class="language-dart">// lib/features/welcome/welcome.dart
 @Feature('welcome')

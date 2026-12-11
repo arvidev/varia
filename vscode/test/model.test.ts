@@ -9,7 +9,9 @@ import {
   nextId,
   parseStatus,
   resolveTarget,
+  snakeCase,
   splitCommand,
+  classAtOffset,
 } from '../src/model';
 
 const status: ProjectStatus = parseStatus(`Resolving dependencies...
@@ -177,4 +179,41 @@ test('runtime flags and off features', () => {
   ] })!;
   assert.equal(describeRuntimeFeature(state.features[0]), 'off · environment');
   assert.equal(variantChoices(state.features[0]).find((c) => c.label === 'off')?.value, 'off');
+});
+
+test('classAtOffset finds the class under the cursor', () => {
+  const source = [
+    "import 'x.dart';",
+    '',
+    '/// Doc.',
+    '@immutable',
+    'class First {',
+    '  void a() {}',
+    '}',
+    '',
+    'abstract base class Second extends First {',
+    '  void b() {}',
+    '}',
+  ].join('\n');
+  assert.equal(classAtOffset(source, 0), undefined);
+  assert.equal(classAtOffset(source, source.indexOf('void a')), 'First');
+  assert.equal(classAtOffset(source, source.indexOf('void b')), 'Second');
+  assert.equal(classAtOffset(source, source.indexOf('class First') + 8), 'First');
+});
+
+test('snakeCase turns a class name into a feature id', () => {
+  assert.equal(snakeCase('CheckoutPage'), 'checkout_page');
+  assert.equal(snakeCase('PIXPayment'), 'pix_payment');
+  assert.equal(snakeCase('Payment2Service'), 'payment2_service');
+});
+
+test('describeVariant shows owner, ticket, expiry and release', () => {
+  assert.equal(
+    describeVariant({
+      id: 'v3', className: 'C', path: 'x', status: 'dev', flag: 'f', isDefault: false,
+      minAppVersion: null, maxAppVersion: null, owner: 'payments', ticket: 'PAY-1',
+      expires: '2020-01-01', expired: true, inRelease: false,
+    }),
+    'dev · flag f · payments · PAY-1 · expired 2020-01-01 · not in release',
+  );
 });

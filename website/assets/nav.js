@@ -154,6 +154,31 @@ window.VARIA_NAV = {
           "pt": "Duas branches criaram a mesma versão"
         },
         {
+          "path": "docs/guides/auto-variant/",
+          "en": "Auto variant: edit, and let Varia make the version",
+          "pt": "Auto variant: edite e deixe o Varia criar a versão"
+        },
+        {
+          "path": "docs/guides/command-order/",
+          "en": "Command order while you work",
+          "pt": "Ordem dos comandos enquanto trabalha"
+        },
+        {
+          "path": "docs/guides/owner-and-expiry/",
+          "en": "Owner, ticket and expiry",
+          "pt": "Dono, ticket e validade"
+        },
+        {
+          "path": "docs/guides/release-builds/",
+          "en": "What release builds include",
+          "pt": "O que vai no build de release"
+        },
+        {
+          "path": "docs/guides/existing-class/",
+          "en": "Turn an existing class into a feature",
+          "pt": "Transformar uma classe existente em feature"
+        },
+        {
           "path": "docs/guides/ai-agents/",
           "en": "AI agents (MCP)",
           "pt": "Agentes de IA (MCP)"
@@ -175,6 +200,11 @@ window.VARIA_NAV = {
           "path": "docs/reference/",
           "en": "Reference: annotations, environments and API",
           "pt": "Referência: anotações, ambientes e API"
+        },
+        {
+          "path": "docs/rules/",
+          "en": "Edit rules",
+          "pt": "Regras de edição"
         }
       ]
     }

@@ -20,8 +20,8 @@
 <h1 id="varia-mcp-ai-agents">varia mcp (AI agents)</h1>
 <p><code>varia mcp</code> is an <a href="https://modelcontextprotocol.io">MCP</a> server over stdio.
 It gives an AI agent (Claude Code, Cursor, Copilot, Codex...) the tools of
-Varia: the features of the project, new variants by addition, the check of
-CI, the docs, and the running app to switch variants and flags live. It
+Varia: the features of the project, new variants by addition, the auto
+variant, the check of CI, the docs, and the running app to switch variants and flags live. It
 comes with <code>varia_cli</code>; nothing else to install.</p>
 <pre><code class="language-bash">varia mcp [--project &lt;dir&gt;] [--vm-service &lt;uri&gt;]
 </code></pre>
@@ -35,7 +35,7 @@ comes with <code>varia_cli</code>; nothing else to install.</p>
 <tbody>
 <tr>
 <td><code>--project</code></td>
-<td>The project, where <code>varia.yaml</code> is. Default: the current folder.</td>
+<td>The project, where <code>varia.yaml</code> is. Default: the current folder or the nearest parent with <code>varia.yaml</code>, else <code>$CLAUDE_PROJECT_DIR</code>.</td>
 </tr>
 <tr>
 <td><code>--vm-service</code></td>
@@ -44,26 +44,123 @@ comes with <code>varia_cli</code>; nothing else to install.</p>
 </tbody>
 </table>
 <h2 id="register-it">Register it</h2>
-<p><code>varia</code> on the PATH comes from <code>dart pub global activate varia_cli</code>. In the
-MCP configuration of the agent (<code>.mcp.json</code> for Claude Code, <code>.cursor/mcp.json</code>
-for Cursor; in <code>.vscode/mcp.json</code> the key is <code>servers</code> instead of
-<code>mcpServers</code>):</p>
+<p>The server must start where the app is (the folder with <code>pubspec.yaml</code> and
+<code>varia.yaml</code>), so <code>dart run</code> finds the <code>varia_cli</code> of the project, the same
+version as its <code>pubspec.lock</code>:</p>
+<pre><code class="language-bash">dart run varia_cli:varia mcp
+</code></pre>
+<p>When an agent cannot start it in that folder (a global configuration, or the
+app in a subfolder of the repository), install the command once and point it
+at the app. Activate it again after upgrading <code>varia_cli</code> in the app, so both
+use the same version:</p>
+<pre><code class="language-bash">dart pub global activate varia_cli
+varia mcp --project /path/to/app
+</code></pre>
+<p>Without <code>--project</code>, <code>varia mcp</code> looks for <code>varia.yaml</code> in the current folder
+and its parents, then in <code>$CLAUDE_PROJECT_DIR</code> (set by Claude Code).</p>
+<p>The server tells the agent the rules of Varia when it connects (never edit a
+shipped variant, ask Varia for the contract, run the check, ask the user
+whether an edit is a hotfix or a new version). For agents that read skills,
+<code>varia init --skills</code> copies the skill <code>varia</code> into
+<code>.claude/skills/varia/SKILL.md</code>.</p>
+<h3 id="claude-code">Claude Code</h3>
+<p>At the root of the app (<code>--scope project</code> writes <code>.mcp.json</code>, shared with the
+team; without it, only for you):</p>
+<pre><code class="language-bash">claude mcp add --scope project varia -- dart run varia_cli:varia mcp
+</code></pre>
+<p>Or write <code>.mcp.json</code> yourself:</p>
 <pre><code class="language-json">{
   &quot;mcpServers&quot;: {
+    &quot;varia&quot;: {&quot;command&quot;: &quot;dart&quot;, &quot;args&quot;: [&quot;run&quot;, &quot;varia_cli:varia&quot;, &quot;mcp&quot;]}
+  }
+}
+</code></pre>
+<h3 id="claude-desktop">Claude Desktop</h3>
+<p>Settings &gt; Developer &gt; Edit Config opens <code>claude_desktop_config.json</code>
+(macOS: <code>~/Library/Application Support/Claude/</code>, Windows: <code>%APPDATA%\Claude\</code>).
+It has no working folder, so use the installed command with absolute paths
+(apps opened from the Dock may not see your shell's <code>PATH</code>; <code>which varia</code>
+gives the full path). Restart the app after saving.</p>
+<pre><code class="language-json">{
+  &quot;mcpServers&quot;: {
+    &quot;varia&quot;: {&quot;command&quot;: &quot;/Users/you/.pub-cache/bin/varia&quot;, &quot;args&quot;: [&quot;mcp&quot;, &quot;--project&quot;, &quot;/path/to/app&quot;]}
+  }
+}
+</code></pre>
+<h3 id="vs-code-github-copilot">VS Code (GitHub Copilot)</h3>
+<p><code>.vscode/mcp.json</code> in the workspace. The key is <code>servers</code>, and <code>cwd</code> points at
+the app (here the app is the workspace folder):</p>
+<pre><code class="language-json">{
+  &quot;servers&quot;: {
     &quot;varia&quot;: {
-      &quot;command&quot;: &quot;varia&quot;,
-      &quot;args&quot;: [&quot;mcp&quot;, &quot;--project&quot;, &quot;/path/to/app&quot;]
+      &quot;type&quot;: &quot;stdio&quot;,
+      &quot;command&quot;: &quot;dart&quot;,
+      &quot;args&quot;: [&quot;run&quot;, &quot;varia_cli:varia&quot;, &quot;mcp&quot;],
+      &quot;cwd&quot;: &quot;${workspaceFolder}&quot;
     }
   }
 }
 </code></pre>
-<p>Use the global activation rather than <code>dart run varia_cli:varia mcp</code>: <code>dart run</code> may print build messages to stdout, which the MCP client reads as
-protocol. Activate again after upgrading <code>varia_cli</code> in the app, so both use
-the same version.</p>
-<p>The server tells the agent the rules of Varia when it connects (never edit a
-shipped variant, ask Varia for the contract, run the check). For agents that
-read skills, <code>varia init --skills</code> copies the skill <code>varia</code> into
-<code>.claude/skills/varia/SKILL.md</code>.</p>
+<p>Or for every workspace, from a terminal:</p>
+<pre><code class="language-bash">code --add-mcp '{&quot;name&quot;:&quot;varia&quot;,&quot;type&quot;:&quot;stdio&quot;,&quot;command&quot;:&quot;varia&quot;,&quot;args&quot;:[&quot;mcp&quot;,&quot;--project&quot;,&quot;/path/to/app&quot;]}'
+</code></pre>
+<h3 id="cursor">Cursor</h3>
+<p><code>.cursor/mcp.json</code> in the project (or <code>~/.cursor/mcp.json</code> for all). Cursor
+fills <code>${workspaceFolder}</code> in the arguments, which suits the installed
+command:</p>
+<pre><code class="language-json">{
+  &quot;mcpServers&quot;: {
+    &quot;varia&quot;: {&quot;command&quot;: &quot;varia&quot;, &quot;args&quot;: [&quot;mcp&quot;, &quot;--project&quot;, &quot;${workspaceFolder}&quot;]}
+  }
+}
+</code></pre>
+<h3 id="gemini-cli">Gemini CLI</h3>
+<p><code>.gemini/settings.json</code> in the project (or <code>~/.gemini/settings.json</code>), with
+<code>cwd</code>:</p>
+<pre><code class="language-json">{
+  &quot;mcpServers&quot;: {
+    &quot;varia&quot;: {
+      &quot;command&quot;: &quot;dart&quot;,
+      &quot;args&quot;: [&quot;run&quot;, &quot;varia_cli:varia&quot;, &quot;mcp&quot;],
+      &quot;cwd&quot;: &quot;/path/to/app&quot;
+    }
+  }
+}
+</code></pre>
+<p><code>gemini mcp add varia varia mcp --project /path/to/app</code> adds the installed
+command instead.</p>
+<h3 id="antigravity">Antigravity</h3>
+<p>In the agent panel menu: MCP Servers &gt; Manage MCP Servers &gt; View raw config,
+which opens <code>mcp_config.json</code>. Same format, with an absolute <code>cwd</code>:</p>
+<pre><code class="language-json">{
+  &quot;mcpServers&quot;: {
+    &quot;varia&quot;: {
+      &quot;command&quot;: &quot;dart&quot;,
+      &quot;args&quot;: [&quot;run&quot;, &quot;varia_cli:varia&quot;, &quot;mcp&quot;],
+      &quot;cwd&quot;: &quot;/path/to/app&quot;
+    }
+  }
+}
+</code></pre>
+<h3 id="codex-cli">Codex CLI</h3>
+<p><code>~/.codex/config.toml</code> (or <code>.codex/config.toml</code> in a trusted project):</p>
+<pre><code class="language-toml">[mcp_servers.varia]
+command = &quot;dart&quot;
+args = [&quot;run&quot;, &quot;varia_cli:varia&quot;, &quot;mcp&quot;]
+cwd = &quot;/path/to/app&quot;
+</code></pre>
+<p>Or <code>codex mcp add varia -- varia mcp --project /path/to/app</code>.</p>
+<h3 id="jetbrains-ai-assistant">JetBrains (AI Assistant)</h3>
+<p>Settings &gt; Tools &gt; AI Assistant &gt; Model Context Protocol (MCP) &gt; Add, as
+STDIO. Paste the configuration of Claude Code above and set <strong>Working
+directory</strong> to the app.</p>
+<h3 id="zed-windsurf-and-others">Zed, Windsurf and others</h3>
+<p>Any agent that runs stdio MCP servers works. Where the configuration has no
+working folder, use the installed command:</p>
+<pre><code class="language-json">{&quot;command&quot;: &quot;varia&quot;, &quot;args&quot;: [&quot;mcp&quot;, &quot;--project&quot;, &quot;/path/to/app&quot;]}
+</code></pre>
+<p>In Zed it goes under <code>context_servers</code> in <code>settings.json</code>; in Windsurf, under
+<code>mcpServers</code> of its MCP configuration (Settings &gt; Cascade &gt; MCP).</p>
 <h2 id="the-project">The project</h2>
 <table>
 <thead>
@@ -95,7 +192,23 @@ read skills, <code>varia init --skills</code> copies the skill <code>varia</code
 </tr>
 <tr>
 <td><code>varia_check</code></td>
-<td>What CI checks (<code>varia check</code>): <code>base</code>, <code>allow</code>. Answers <code>ok</code> and each violation with its <code>fix</code>.</td>
+<td>What CI checks (<code>varia check</code>): <code>base</code>, <code>pr</code> (fetch first), <code>hotfix</code>. Answers <code>ok</code> and each violation with its <code>fix</code>.</td>
+</tr>
+<tr>
+<td><code>varia_fix</code></td>
+<td>Auto variant (<code>varia fix</code>): moves edits of shipped variants into a variant in dev on top of the newest, one per branch. <code>moment</code> (<code>dev</code>, <code>commit</code>, <code>pr</code>), <code>new</code>, <code>hotfix</code>. Edits only the user can name (a hotfix or a new version) come back in <code>questions</code>, with the versions each one reaches: the agent asks the user and calls again.</td>
+</tr>
+<tr>
+<td><code>varia_flatten</code></td>
+<td>Turns a variant made of overrides into a full copy (<code>varia flatten</code>): <code>feature</code>, <code>variant</code>.</td>
+</tr>
+<tr>
+<td><code>varia_make_feature</code></td>
+<td>Turns a class into a feature, its code becoming v1 (<code>varia feature</code>): <code>file</code>, <code>class</code>, <code>id</code>, <code>live</code>.</td>
+</tr>
+<tr>
+<td><code>varia_adopt</code></td>
+<td>Turns a class into a variant of a feature (<code>varia adopt</code>): <code>file</code>, <code>class</code>, <code>feature</code>, <code>id</code>, <code>live</code>.</td>
 </tr>
 <tr>
 <td><code>varia_cleanup</code></td>
@@ -111,7 +224,11 @@ read skills, <code>varia init --skills</code> copies the skill <code>varia</code
 </tr>
 </tbody>
 </table>
-<p><code>varia_variant</code>, <code>varia_fork</code> and <code>varia_rename</code> change files, so they are a
+<p><code>varia_feature</code> and <code>varia_status</code> also give each variant its owner, ticket,
+<code>created</code>, <code>expires</code>, whether it <code>expired</code> and whether release builds include
+it.</p>
+<p><code>varia_variant</code>, <code>varia_fork</code>, <code>varia_rename</code>, <code>varia_fix</code>, <code>varia_flatten</code>,
+<code>varia_make_feature</code> and <code>varia_adopt</code> change files, so they are a
 <strong>dry run</strong> unless the call has <code>&quot;apply&quot;: true</code>: the agent sees what would
 change first.</p>
 <h2 id="the-running-app">The running app</h2>
@@ -167,6 +284,10 @@ registered:</p>
 <code>{&quot;feature&quot;: &quot;checkout&quot;, &quot;variant&quot;: &quot;v3&quot;}</code> to show the result, and
 <code>varia_clear_overrides</code> at the end.</li>
 </ol>
+<p>Asked to &quot;fix the total of v1&quot; when v2 inherits that method, <code>varia_fix</code>
+returns the target <code>checkout@v1.total</code> in <code>questions</code>, reaching <code>[&quot;v1&quot;, &quot;v2&quot;]</code>. The agent asks whether it is a fix for both (hotfix) or a new
+version, and calls again with <code>&quot;hotfix&quot;: [&quot;checkout@v1.total&quot;]</code> or
+<code>&quot;new&quot;: [&quot;checkout@v1.total&quot;]</code>.</p>
 </article>
 </main>
 </div>

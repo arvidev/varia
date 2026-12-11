@@ -202,24 +202,188 @@ final class ProjectToolset extends McpToolset {
             name: 'varia_check',
             description:
                 'What CI checks (varia check): compares the working tree '
-                'with a git ref and lists every shipped variant that was '
-                'edited, removed or renamed in place, and every edited or '
-                'removed file under protected_paths, each with the fix. '
-                'Run it after every change; "ok": true means CI passes.',
+                'with where the branch left base_branch and lists every '
+                'shipped variant edited, removed or renamed in place, '
+                'contract changes that reach shipped variants, edited files '
+                'under protected_paths and ids another branch took first, '
+                'each with the fix. Run it after every change; "ok": true '
+                'means CI passes.',
             inputSchema: Schema.object(
               properties: {
                 'base': Schema.string(
-                    description: 'The git ref to compare with (default HEAD; '
-                        'in a pull request, its target as origin/main).'),
-                'allow': Schema.strings(
-                    description: 'Accepted edits, as checkout@v1 or '
-                        'path:lib/core/api.dart. Only for a real hotfix the '
-                        'user asked for.'),
+                    description: 'The git ref to compare with (default: where '
+                        'the branch left base_branch of varia.yaml).'),
+                'pr': Schema.boolean(
+                    description: 'Fetch base_branch first and compare with '
+                        'origin/<base_branch>, as CI does on a pull request.'),
+                'hotfix': Schema.strings(
+                    description: 'Edits accepted as fixes of shipped code: '
+                        'checkout@v1, checkout@v1.total, checkout@contract or '
+                        'path:lib/core/api.dart. Only when the user said the '
+                        'edit is a fix of what users run.'),
               },
             ),
             annotations: ToolAnnotations.readOnly,
           ),
           _check,
+        ),
+        McpTool(
+          Tool(
+            name: 'varia_fix',
+            description:
+                'Auto variant (varia fix): moves the edits of shipped '
+                'variants into a variant in dev instead of failing, on top '
+                'of the newest shipped variant, one new variant per branch '
+                '(later edits go to that same one). Methods move as '
+                'overrides; other changes of the newest make a copy. An '
+                'edit of an older version that newer ones also run is '
+                'either a fix for all of them (hotfix: it stays) or a new '
+                'version: those come back in "questions", and only the user '
+                'can answer. Ask them (show "why" and "reach"), then call '
+                'again with "new" or "hotfix". Never answer for them. Dry '
+                'run unless "apply": true. Moments: "dev" (default, while '
+                'working), "commit" (staged files only), "pr" (against the '
+                'latest origin/<base_branch>, renumbering ids another branch '
+                'took first).',
+            inputSchema: Schema.object(
+              properties: {
+                'moment': Schema.string(
+                    values: ['dev', 'commit', 'pr'],
+                    description: 'When it runs (default dev).'),
+                'new': Schema.strings(
+                    description: 'Edits that are a new version, as the user '
+                        'answered: checkout@v1.total or checkout@v1.'),
+                'hotfix': Schema.strings(
+                    description: 'Edits that are a fix of the shipped code, '
+                        'as the user answered: checkout@v1.total or '
+                        'checkout@v1.'),
+                'base': Schema.string(
+                    description: 'The git ref to compare with (default: where '
+                        'the branch left base_branch of varia.yaml).'),
+                'apply': _apply,
+              },
+            ),
+          ),
+          (arguments) async {
+            final apply = boolArg(arguments, 'apply');
+            final moment = textArg(arguments, 'moment') ?? 'dev';
+            final (_, output) = await _run([
+              'fix', '--json', '--no-build',
+              if (!apply) '--dry-run',
+              if (moment != 'dev') '--$moment',
+              if (textArg(arguments, 'base') case final base?) '--base=$base',
+              for (final t in _texts(arguments, 'new')) '--new=$t',
+              for (final t in _texts(arguments, 'hotfix')) '--hotfix=$t',
+            ]);
+            final Map<String, Object?> result;
+            try {
+              result = (jsonDecode(output) as Map).cast<String, Object?>();
+            } on FormatException {
+              throw McpToolError(output);
+            }
+            final questions = result['questions'] as List? ?? const [];
+            return {
+              'applied': apply,
+              ...result,
+              'next': questions.isNotEmpty
+                  ? 'Ask the user what each edit in "questions" is (a fix for '
+                      'the versions in "reach", or a new version), then call '
+                      'again with "new" or "hotfix".'
+                  : apply
+                      ? 'Run dart run build_runner build, review the new '
+                          'variant and run varia_check.'
+                      : 'Call again with "apply": true to move the edits.',
+            };
+          },
+        ),
+        McpTool(
+          Tool(
+            name: 'varia_flatten',
+            description:
+                'Turns a variant that extends another variant (made by the '
+                'auto variant) into a standalone copy with its overrides, '
+                'so the older one can be deleted. The code does the same, '
+                'so varia_check accepts it even on a shipped variant. Dry '
+                'run unless "apply": true.',
+            inputSchema: Schema.object(
+              properties: {
+                'feature': Schema.string(description: 'The feature id.'),
+                'variant': Schema.string(description: 'The variant id.'),
+                'apply': _apply,
+              },
+              required: ['feature', 'variant'],
+            ),
+          ),
+          (arguments) => _change([
+            'flatten',
+            requiredText(arguments, 'feature'),
+            requiredText(arguments, 'variant'),
+          ], arguments, 'Run dart run build_runner build and varia_check.'),
+        ),
+        McpTool(
+          Tool(
+            name: 'varia_make_feature',
+            description:
+                'Turns a class into a feature: its file keeps the class name '
+                'as the contract (an abstract class with the public members) '
+                'and the code moves unchanged to v1/ as <Class>V1. Code that '
+                'built the class builds <Class>V1, so the app behaves the '
+                'same; then replace those with context.feature<T>() or '
+                'varia.get<T>(). "live" when the class already runs in '
+                'production. Dry run unless "apply": true.',
+            inputSchema: Schema.object(
+              properties: {
+                'file': Schema.string(description: 'The file of the class.'),
+                'class': Schema.string(description: 'The class name.'),
+                'id': Schema.string(
+                    description: 'The feature id (default: from the class).'),
+                'live': Schema.boolean(
+                    description: 'The class already runs in production.'),
+                'apply': _apply,
+              },
+              required: ['file', 'class'],
+            ),
+          ),
+          (arguments) => _change([
+            'feature',
+            requiredText(arguments, 'file'),
+            requiredText(arguments, 'class'),
+            if (textArg(arguments, 'id') case final id?) '--id=$id',
+            if (boolArg(arguments, 'live')) '--live',
+          ], arguments,
+              'Run dart run build_runner build; replace the direct uses of '
+              'the variant it lists by context.feature<T>() or varia.get<T>().'),
+        ),
+        McpTool(
+          Tool(
+            name: 'varia_adopt',
+            description:
+                'Turns an existing class into a variant of a feature, where '
+                'it is: it extends the contract (instead of implementing '
+                'it) and gets @Variant with the next id and a flag. Dry run '
+                'unless "apply": true.',
+            inputSchema: Schema.object(
+              properties: {
+                'file': Schema.string(description: 'The file of the class.'),
+                'class': Schema.string(description: 'The class name.'),
+                'feature': Schema.string(description: 'The feature id.'),
+                'id': Schema.string(
+                    description: 'The variant id (default: the next number).'),
+                'live': Schema.boolean(
+                    description: 'The class already runs in production.'),
+                'apply': _apply,
+              },
+              required: ['file', 'class', 'feature'],
+            ),
+          ),
+          (arguments) => _change([
+            'adopt',
+            requiredText(arguments, 'file'),
+            requiredText(arguments, 'class'),
+            '--feature=${requiredText(arguments, 'feature')}',
+            if (textArg(arguments, 'id') case final id?) '--id=$id',
+            if (boolArg(arguments, 'live')) '--live',
+          ], arguments, 'Run dart run build_runner build and varia_check.'),
         ),
         McpTool(
           Tool(
@@ -294,9 +458,10 @@ final class ProjectToolset extends McpToolset {
         ),
       ];
 
-  Map<String, Object?> _feature(String id) {
+  Future<Map<String, Object?>> _feature(String id) async {
     final project = _project();
     final scan = project.scan();
+    final lives = await lifecycles(project, scan);
     final feature = scan.feature(id);
     if (feature == null) {
       throw McpToolError('unknown feature "$id"; the features are: '
@@ -320,6 +485,7 @@ final class ProjectToolset extends McpToolset {
     return {
       'id': feature.id,
       'description': feature.description,
+      'owner': feature.owner,
       'type': feature.typeName,
       'path': feature.path,
       'environments': {
@@ -350,6 +516,8 @@ final class ProjectToolset extends McpToolset {
               'maxAppVersion': v.maxAppVersion,
               'requires': v.requires,
               'pinnedIn': pins,
+              if (v.parentClass != null) 'extends': v.parentClass,
+              ...lives[v]!.toJson(),
             };
           }(),
       ],
@@ -359,24 +527,23 @@ final class ProjectToolset extends McpToolset {
             if (!isInside(file, featureDir) && !folders.any((f) => isInside(file, f)))
               {'file': file, 'imports': folder},
       ],
-      'nextVariant': nextId(variants.map((v) => v.id)),
+      'nextVariant': await nextFreeId(project.root, feature, variants.map((v) => v.id)),
       'warnings': scan.warnings,
     };
   }
 
   Future<Map<String, Object?>> _check(Map<String, Object?> arguments) async {
-    final allow = arguments['allow'];
-    if (allow != null && (allow is! List || allow.any((a) => a is! String))) {
-      throw const McpToolError('"allow" must be a list of texts');
-    }
     final project = _project();
-    final base = textArg(arguments, 'base') ?? 'HEAD';
+    final git = Git(project.root);
+    if (boolArg(arguments, 'pr')) await git.fetch(project.config.baseBranch);
+    final base = textArg(arguments, 'base') ??
+        await git.forkPoint(project.config.baseBranch);
     final CheckResult result;
     try {
       result = await checkShippedVariants(
         project: project,
         base: base,
-        allowed: {...?(allow as List?)?.cast<String>()},
+        allowed: {..._texts(arguments, 'hotfix'), ..._texts(arguments, 'allow')},
       );
     } on Object catch (error) {
       throw McpToolError('varia check failed at $base: $error');
@@ -397,10 +564,11 @@ final class ProjectToolset extends McpToolset {
               'fix': 'Undo the change to ${violation.label} (git checkout '
                   '$base -- <files>) and make it in a new variant: '
                   'varia_variant with feature "${variant.featureId}" and '
-                  'from "${variant.id}". Only a hotfix the user asked for '
-                  'may pass "allow": ["${violation.label}"].',
+                  'from "${variant.id}", or call varia_fix. Only when the '
+                  'user says it fixes what users run: "hotfix": '
+                  '["${violation.label}"].',
             }
-          else
+          else if (violation.kind == ViolationKind.path)
             {
               'kind': 'path',
               'path': violation.label,
@@ -408,7 +576,23 @@ final class ProjectToolset extends McpToolset {
               'fix': 'Undo the change to ${violation.label} and add the '
                   'new code in a new file (or in a new variant that uses '
                   'it). Only a change the user asked for may pass '
-                  '"allow": ["path:${violation.label}"].',
+                  '"hotfix": ["path:${violation.label}"].',
+            }
+          else
+            {
+              'kind': violation.kind.name,
+              'label': violation.label,
+              'reason': violation.reason,
+              'files': violation.paths,
+              'fix': switch (violation.kind) {
+                ViolationKind.contract => 'Give new members a body and keep '
+                    'existing ones as they were; a change the user asked '
+                    'for: "hotfix": ["${violation.label.split(' ').first}@contract"].',
+                ViolationKind.collision =>
+                  'Another branch took the id first: varia_fix with '
+                      '"moment": "pr" renumbers this one.',
+                _ => 'See varia_explain.',
+              },
             },
       ],
       'notes': result.notes,
@@ -417,3 +601,13 @@ final class ProjectToolset extends McpToolset {
 }
 
 final _empty = Schema.object();
+
+/// The texts of a list argument [name].
+List<String> _texts(Map<String, Object?> arguments, String name) {
+  final value = arguments[name];
+  if (value == null) return const [];
+  if (value is! List || value.any((v) => v is! String)) {
+    throw McpToolError('"$name" must be a list of texts');
+  }
+  return value.cast<String>();
+}

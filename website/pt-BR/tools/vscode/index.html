@@ -26,7 +26,8 @@ qualquer workspace com um <code>varia.yaml</code>.</p>
 <h2 id="o-painel-varia">O painel Varia</h2>
 <p>Um ícone <strong>Varia</strong> na barra de atividades abre duas visões.</p>
 <p><strong>Features</strong>: todas as features e as versões de cada uma, com status, flag,
-faixa de versões do app e os ambientes que a fixam. Clique numa versão para
+faixa de versões do app, os ambientes que a fixam, o dono, o ticket e a
+validade. Clique numa versão para
 abrir o arquivo.</p>
 <p><strong>Running app</strong>: aparece quando um app Dart ou Flutter roda em debug pelo VS
 Code (F5). Mostra, ao vivo, qual versão cada feature usa, por quê, e o valor
@@ -63,6 +64,26 @@ configurar.</p>
 <td><strong>Cleanup Report</strong></td>
 <td>Ícone de lixeira do painel</td>
 <td><code>varia cleanup</code>: o que pode ser apagado ou marcado como deprecated.</td>
+</tr>
+<tr>
+<td><strong>Varia: Turn Class into Feature…</strong></td>
+<td>Botão direito numa classe, no editor</td>
+<td><code>varia feature</code>: a classe vira feature; pergunta o id e se ela já roda em produção.</td>
+</tr>
+<tr>
+<td><strong>Varia: Turn Class into Variant…</strong></td>
+<td>Botão direito numa classe, no editor</td>
+<td><code>varia adopt</code>: a classe vira versão da feature que você escolher.</td>
+</tr>
+<tr>
+<td><strong>Auto Variant</strong></td>
+<td>Ícone de varinha do painel, ou o botão quando o Check falha</td>
+<td><code>varia fix</code>: edições de versões publicadas vão para uma versão nova. Uma edição de versão antiga que as mais novas também rodam abre um quick pick: hotfix (fica, para todas as versões listadas) ou versão nova.</td>
+</tr>
+<tr>
+<td><strong>Varia: Mark Edit of Shipped Code</strong></td>
+<td>Botão direito num membro no editor</td>
+<td>Escreve <code>// varia: hotfix &lt;motivo&gt;</code> ou <code>// varia: new</code> acima dele, para o <code>varia fix</code> e o <code>varia check</code> saberem o que é a edição (<a href="/pt-BR/docs/rules/">regras de edição</a>).</td>
 </tr>
 <tr>
 <td><strong>Init</strong></td>

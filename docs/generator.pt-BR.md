@@ -9,7 +9,7 @@ Ele lê todo `@Feature` e `@Variant` do seu pacote e escreve
 ```yaml
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.4
+  varia_generator: ^0.0.5
 ```
 
 ```bash
@@ -37,15 +37,35 @@ resumo (digest) das fontes. O `varia_cli` e a extensão do VS Code leem esse
 arquivo; quando as fontes mudam e o resumo não bate mais, eles avisam até o
 `build_runner` rodar de novo. **Commite junto com o `lib/varia.g.dart`.**
 
+**Builds de release.** No `lib/varia.g.dart`, as versões ainda em `dev` e as
+`deprecated` que não são a padrão ficam dentro de um `if` constante: o build de
+release as remove na compilação, debug e profile mantêm.
+`--dart-define=VARIA_INCLUDE_DEV=true` (e `VARIA_INCLUDE_RETIRED=true`) mantém
+num build de release, para o QA. Para manter todas:
+
+```yaml
+# build.yaml do app
+targets:
+  $default:
+    builders:
+      varia_generator:registry:
+        options:
+          release_filter: false
+```
+
+O manifesto também leva `owner`, `ticket`, `created` e `expires` de cada
+versão, e versões que estendem outra versão (feitas pelo auto variant)
+pertencem à feature dela.
+
 ## Exemplo
 
 ```yaml
 # pubspec.yaml
 dependencies:
-  varia_flutter: ^0.0.4
+  varia_flutter: ^0.0.5
 dev_dependencies:
   build_runner: any
-  varia_generator: ^0.0.4
+  varia_generator: ^0.0.5
 ```
 
 ```dart

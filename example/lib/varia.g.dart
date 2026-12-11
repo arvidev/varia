@@ -15,6 +15,13 @@ import 'package:varia_shop/features/shipping/shipping.dart' as i8;
 import 'package:varia_shop/features/shipping/v1/shipping_v1.dart' as i9;
 import 'package:varia_shop/features/shipping/v2/shipping_v2.dart' as i10;
 
+// Release builds leave out variants still in dev and deprecated variants
+// that are not the default, so that code is not in the binary. Build with
+// --dart-define=VARIA_INCLUDE_DEV=true (a QA build) or VARIA_INCLUDE_RETIRED=true
+// to keep them.
+const _release = bool.fromEnvironment('dart.vm.product');
+const _includeDev = !_release || bool.fromEnvironment('VARIA_INCLUDE_DEV');
+
 /// Every feature and variant declared in this package.
 final List<FeatureDefinition<Object>> variaFeatures = [
   FeatureDefinition<i0.CheckoutEntry>(
@@ -23,7 +30,7 @@ final List<FeatureDefinition<Object>> variaFeatures = [
     variants: [
       VariantDefinition('v1', (_) => i1.CheckoutV1(), isDefault: true, status: VariantStatus.live),
       VariantDefinition('v2', (_) => i2.CheckoutV2(), flag: 'checkout_v2', minAppVersion: '4.2.0', status: VariantStatus.rollout),
-      VariantDefinition('v3', (_) => i3.CheckoutV3(), flag: 'checkout_v3', minAppVersion: '4.3.0', status: VariantStatus.dev),
+      if (_includeDev) VariantDefinition('v3', (_) => i3.CheckoutV3(), flag: 'checkout_v3', minAppVersion: '4.3.0', status: VariantStatus.dev),
     ],
   ),
   FeatureDefinition<i4.PixPayment>(
@@ -45,7 +52,7 @@ final List<FeatureDefinition<Object>> variaFeatures = [
     description: 'Shipping cost rule',
     variants: [
       VariantDefinition('v1', (_) => i9.ShippingV1(), isDefault: true, status: VariantStatus.live),
-      VariantDefinition('v2', (get) => i10.ShippingV2(get()), flag: 'shipping_v2', status: VariantStatus.dev),
+      if (_includeDev) VariantDefinition('v2', (get) => i10.ShippingV2(get()), flag: 'shipping_v2', status: VariantStatus.dev),
     ],
   ),
 ];

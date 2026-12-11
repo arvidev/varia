@@ -32,6 +32,7 @@ abstract class CheckoutEntry {
 |---|---|---|---|
 | `id` (1º, posicional) | `String` | sim | Nome estável da feature. É o que aparece nos ambientes (`checkout: v1`), no painel e no CLI. Não mude depois de publicado. |
 | `description` | `String?` | não | Texto exibido no painel de debug, no `varia status` e na extensão. |
+| `owner` | `String?` | não | Time ou pessoa dona da feature, como `'pagamentos'`. Versões sem `owner` são dela. |
 
 Regras: o `id` é único no app, e cada contrato tem uma `@Feature` só.
 
@@ -70,6 +71,15 @@ class CheckoutV2 extends CheckoutEntry { ... }
 | `status` | `VariantStatus` | `dev` | Fase do ciclo de vida (ver abaixo). Qualquer status diferente de `dev` torna a versão **protegida** pelo `varia check`. |
 | `requires` | `Map<String, List<String>>` | `{}` | Outras features que esta versão precisa. `{'checkout': ['v2', 'v3']}` = só roda se o checkout ativo for v2 ou v3. `['*']` = aceita qualquer versão ligada. Se o requisito falha, esta versão é pulada. |
 | `description` | `String?` | - | Texto livre. |
+| `owner` | `String?` | o da feature | Quem é dono desta versão. |
+| `ticket` | `String?` | - | O ticket da mudança, como `'PAY-123'`; vira link com o `ticket_url` do `varia.yaml`. O `varia variant` tira do nome do branch. |
+| `created` | `String?` | primeiro commit do arquivo | Quando foi criada, `aaaa-mm-dd`. O `varia variant` e o auto variant preenchem. |
+| `expires` | `String?` | `created` + `default_lifetime` | Quando deve ser a padrão ou sair, `aaaa-mm-dd`. O `varia check` avisa depois disso (ou falha, com `expired: fail`). |
+
+Datas fora do formato `aaaa-mm-dd` fazem o build falhar.
+
+**Builds de release** deixam de fora versões em `dev` e as `deprecated` que
+não são a padrão (veja [o que vai no build de release](../README.pt-BR.md#o-que-vai-no-build-de-release)).
 
 **Construtor:** a classe precisa de um construtor sem nome. Os parâmetros
 obrigatórios dele são preenchidos pelo `locator` (get_it, modular…). Veja
